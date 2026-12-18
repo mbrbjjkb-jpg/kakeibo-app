@@ -1,0 +1,1571 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>家計簿（仮画面 v4・10万円枠）</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif; margin: 0; background: #f4f5f7; color: #222; }
+  header { background: #2f5d3a; color: #fff; padding: 10px 16px; }
+  header h1 { font-size: 18px; margin: 0; }
+  header .sub { font-size: 12px; opacity: .85; margin-top: 2px; }
+  nav { display: flex; flex-wrap: wrap; gap: 4px; background: #fff; border-bottom: 1px solid #ddd; padding: 6px 10px; position: sticky; top: 0; z-index: 5; }
+  nav button { border: 1px solid #ccc; background: #f8f8f8; border-radius: 16px; padding: 6px 14px; font-size: 14px; cursor: pointer; }
+  nav button.on { background: #2f5d3a; color: #fff; border-color: #2f5d3a; }
+  .cur-ym { margin-left: auto; align-self: center; font-weight: bold; font-size: 15px; color: #2f5d3a; background: #eef5ef; border: 1px solid #9dbfa6; border-radius: 16px; padding: 5px 14px; white-space: nowrap; }
+  .side-nav { position: fixed; top: 50%; transform: translateY(-50%); width: 36px; height: 110px; z-index: 15; border: none; background: rgba(47,93,58,.55); color: #fff; font-size: 18px; cursor: pointer; padding: 0; }
+  .side-nav.left { left: 0; border-radius: 0 12px 12px 0; }
+  .side-nav.right { right: 0; border-radius: 12px 0 0 12px; }
+  .side-nav:hover { background: rgba(47,93,58,.85); }
+  .side-nav:disabled { opacity: .22; cursor: not-allowed; }
+  #man-amount { border: 2px solid #000; }
+  main { max-width: 960px; margin: 0 auto; padding: 14px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .card { background: #fff; border-radius: 10px; padding: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .card .lbl { font-size: 12px; color: #666; }
+  .card .val { font-size: 20px; font-weight: bold; margin-top: 2px; }
+  .card .val small { font-size: 12px; font-weight: normal; color: #666; }
+  section.box { background: #fff; border-radius: 10px; padding: 14px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  section.box h2 { font-size: 16px; margin: 0 0 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .tblwrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .tblwrap table { min-width: 640px; }
+  .tblwrap th, .tblwrap td { white-space: nowrap; }
+  th, td { padding: 6px 8px; border-bottom: 1px solid #eee; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: #555; font-size: 12px; }
+  tr.clickable { cursor: pointer; }
+  tr.clickable:hover { background: #f0f6f1; }
+  .bar { height: 8px; background: #e6e6e6; border-radius: 4px; overflow: hidden; min-width: 70px; }
+  .bar > div { height: 100%; background: #4c9a5f; }
+  .bar > div.over { background: #b3261e; }
+  .meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .meter { background: #fff; border-radius: 10px; padding: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .meter .m-head { display: flex; justify-content: space-between; align-items: baseline; }
+  .meter .m-title { font-size: 14px; font-weight: bold; }
+  .meter .m-total { font-size: 12px; color: #666; }
+  .meter .m-total b { font-size: 17px; color: #222; }
+  .meter .m-track { position: relative; height: 26px; background: #e9e9e9; border-radius: 6px; margin: 10px 0 4px; }
+  .meter .m-fill { height: 100%; border-radius: 6px; background: #4c9a5f; }
+  .meter .m-fill.ahead { background: #e0a100; }
+  .meter .m-fill.over { background: #b3261e; }
+  .meter .m-pace { position: absolute; top: -4px; bottom: -4px; width: 2px; background: #555; }
+  .meter .m-cap { font-size: 11px; color: #666; margin-top: 6px; }
+  .meter .m-breakdown { border-top: 1px solid #eee; margin-top: 10px; padding-top: 8px; }
+  .meter .m-breakdown-title { font-size: 11px; color: #666; font-weight: bold; margin-bottom: 4px; }
+  .meter .m-breakdown-row { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; padding: 2px 0; }
+  .meter .m-payee { min-width: 0; overflow-wrap: anywhere; }
+  .meter .m-payee-total { white-space: nowrap; font-weight: bold; }
+  .meter .m-nums { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; }
+  .meter .m-nums .n { flex: 1; }
+  .meter .m-nums .n .k { font-size: 11px; color: #666; }
+  .meter .m-nums .n .v { font-size: 17px; font-weight: bold; }
+  .meter .m-nums .n.left .v { color: #2e7d46; }
+  .meter .m-nums .n.left .v.neg { color: #b3261e; }
+  tr.grouprow td { background: #eef3ef; font-weight: bold; }
+  tr.adv-parent td { background: #f4f4f4; color: #999; }
+  tr.adv-child td { background: #f4f4f4; color: #999; }
+  tr.adv-child td.adv-amt { color: #888; font-weight: bold; }
+  tr.adv-child td.who { padding-left: 30px; }
+  .navbtn { padding: 4px 10px; }
+  .navbtn:disabled { opacity: .35; cursor: not-allowed; }
+  tr.outrange { opacity: .45; }
+  .bpanel { background: linear-gradient(180deg, #ffffff, #f2f7f3); border: 1px solid #e0e7e1; border-radius: 14px; padding: 14px; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+  .bp-head { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; align-items: baseline; margin-bottom: 10px; }
+  .bp-title { font-size: 16px; font-weight: bold; }
+  .bp-total { font-size: 12px; color: #555; }
+  .bp-total b { font-size: 14px; color: #222; }
+  .stack { display: flex; height: 36px; border-radius: 9px; overflow: hidden; background: #ececec; box-shadow: inset 0 1px 4px rgba(0,0,0,.18); }
+  .seg { position: relative; height: 100%; border-right: 2px solid #fff; }
+  .seg:last-child { border-right: none; }
+  .seg-fill { position: absolute; top: 0; left: 0; bottom: 0; }
+  .seg-lbl { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: bold; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.5); white-space: nowrap; overflow: hidden; }
+  .seg.clickable { cursor: pointer; }
+  .seg.clickable:hover { filter: brightness(1.12); }
+  .seg.sel { box-shadow: inset 0 0 0 3px #222; filter: brightness(1.15); }
+  .wf-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .wf-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #ccc; background: #fff; border-radius: 16px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
+  .wf-chip:hover { background: #f0f6f1; }
+  .wf-chip.sel { border-color: #222; box-shadow: inset 0 0 0 1px #222; font-weight: bold; background: #eef5ef; }
+  .wf-chip .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .wf-detail { margin-top: 12px; border-top: 1px solid #e3e8e4; padding-top: 10px; }
+  .wf-detail h3 { font-size: 14px; margin: 10px 0 6px; }
+  .wf-detail h3:first-child { margin-top: 0; }
+  .wf-detail tr.subtotal td { font-weight: bold; background: #f7faf7; }
+  .wf-detail tr.fixed-actual td { font-weight: bold; }
+  .wf-detail td.fixed-status-cell { text-align: center; white-space: nowrap; }
+  .wf-detail .fixed-status { display: inline-block; font-size: 11px; border-radius: 8px; padding: 1px 7px; }
+  .wf-detail tr.fixed-actual .fixed-status { background: #2f5d3a; color: #fff; }
+  .wf-detail tr.fixed-estimate .fixed-status { background: #eeeeee; color: #666; }
+  .wf-detail tr.fixed-group td { font-weight: bold; background: #e8efe9; border-top: 2px solid #b9cdbd; }
+  .wf-detail tr.fixed-child td:first-child { padding-left: 30px; }
+  .wf-detail tr.fixed-total td { font-weight: bold; background: #2f5d3a; color: #fff; border-top: 3px double #2f5d3a; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
+  .tile { background: #fff; border: 1px solid #eee; border-radius: 12px; padding: 10px 8px; text-align: center; box-shadow: 0 1px 4px rgba(0,0,0,.05); }
+  .tile .ring { width: 78px; height: 78px; }
+  .tile .t-name { font-weight: bold; font-size: 13px; margin-top: 2px; }
+  .tile .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+  .cat-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: baseline; }
+  .tile .t-left { font-size: 12px; color: #666; margin-top: 3px; }
+  .tile .t-left b { font-size: 16px; color: #2e7d46; }
+  .tile .t-left b.neg { color: #b3261e; }
+  .tile .t-nums { font-size: 11px; color: #555; margin-top: 2px; }
+  .neg { color: #b3261e; }
+  .muted { color: #777; font-size: 12px; }
+  .badge { display: inline-block; font-size: 11px; border-radius: 8px; padding: 1px 7px; margin-left: 6px; vertical-align: middle; }
+  .b-adv { background: #f3e2c7; color: #7a4d00; }
+  .b-tr { background: #e3e3e3; color: #555; }
+  .b-inv { background: #e0e4f2; color: #33477a; }
+  .b-fixed { background: #e2e4e7; color: #444; }
+  select, input[type="number"], input[type="text"], input[type="date"], textarea { font-size: 14px; padding: 6px; border: 1px solid #ccc; border-radius: 6px; }
+  textarea { width: 100%; min-height: 110px; font-family: monospace; font-size: 12px; }
+  .btn { background: #2f5d3a; color: #fff; border: none; border-radius: 8px; padding: 8px 16px; font-size: 14px; cursor: pointer; }
+  .btn.sub { background: #eee; color: #333; border: 1px solid #ccc; }
+  .btn.danger { background: #b3261e; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .chip { border: 1px solid #9dbfa6; background: #eef5ef; border-radius: 14px; padding: 5px 12px; font-size: 13px; cursor: pointer; }
+  .chip:hover { background: #dcefe0; }
+  .chip .cnt { color: #2f5d3a; font-weight: bold; margin-left: 4px; }
+  #modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 20; overflow-y: auto; }
+  #modal { background: #fff; max-width: 440px; margin: 6vh auto; border-radius: 12px; padding: 18px; }
+  #modal h3 { margin: 0 0 12px; font-size: 16px; }
+  #modal label { display: block; font-size: 12px; color: #555; margin: 10px 0 3px; }
+  #modal input, #modal select { width: 100%; }
+  .grid12 { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  .grid12 label { font-size: 11px; color: #555; display: block; }
+  .grid12 input { width: 100%; }
+  @media (max-width: 640px){ .grid12 { grid-template-columns: repeat(4, 1fr); } th, td { padding: 5px 4px; font-size: 13px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>家計簿（仮画面 v4・10万円枠）</h1>
+  <div class="sub">月の枠から固定費を引当し、食費・日用品を引いた残りでコントロールする試作。データはGitHubの非公開リポジトリ（kakeibo）に保存して、端末間で共有します。</div>
+  <div class="sub" id="gh-status"></div>
+</header>
+<nav id="tabs"></nav>
+<button id="side-prev" class="side-nav left" type="button" aria-label="前月へ">◀</button>
+<button id="side-next" class="side-nav right" type="button" aria-label="次月へ">▶</button>
+<main id="view"></main>
+<div id="modal-bg"><div id="modal"></div></div>
+<script>
+"use strict";
+const SEED_TXNS = [];
+const SEED_BUDGETS = {"frame": 100000, "savingsStart": "2026-01", "annual": {"食費・日用品": 360000, "通信費": 60000, "通販・買い物": 120000, "趣味・娯楽": 60000, "交通費": 60000}, "commItems": [{"name": "通信費", "amount": 5000}], "utilMonthly": {}, "annualItems": {"固定資産税": 0, "軽自動車税": 0, "バイク保険": 0, "県民共済": 0, "Amazonプライム": 0}};
+const SEED_ID = "public-empty-v1";
+const LS_KEY = "kakeiboV3";
+let DB = null;
+let seedMergedCount = 0;
+function migrateFurusatoIijToFree(){
+  if(DB.migratedFurusatoIijFreeV1) return false;
+  let changed = false;
+  for(const t of DB.txns){
+    if(t.category==="ふるさと納税"){
+      t.category = "その他・未分類";
+      t.item = "ふるさと納税";
+      t.section = "monthly";
+      changed = true;
+    } else if(t.category==="通信費" && /IIJ/.test(t.name||"")){
+      t.category = "その他・未分類";
+      t.item = "IIJ";
+      t.section = "monthly";
+      changed = true;
+    }
+  }
+  if(DB.budgets && DB.budgets.annualItems && Object.prototype.hasOwnProperty.call(DB.budgets.annualItems, "ふるさと納税")){
+    delete DB.budgets.annualItems["ふるさと納税"];
+    changed = true;
+  }
+  DB.migratedFurusatoIijFreeV1 = true;
+  return true;
+}
+/* 楽天市場の購入履歴と楽天カード明細の二重計上を一度だけ整理する。
+   市場明細に対応するカード明細（同額、名前が互いに含まれる、日付が前後10日以内）が
+   あれば市場側を削除する。立替分や固定費登録等のユーザー編集が付いた明細は残す。
+   残る市場のふるさと納税明細はカテゴリを その他・未分類 / item ふるさと納税 に直す。 */
+function migrateRakutenMarketDuplicates(){
+  if(DB.migratedRakutenDupV1) return false;
+  const dayMs = 86400000;
+  const cards = DB.txns.filter(t=>(t.source||"").includes("楽天カード"));
+  const usedCards = new Set();
+  const isDup = t=>{
+    for(const c of cards){
+      if(usedCards.has(c)) continue;
+      if(c.amount!==t.amount) continue;
+      if(Math.abs(Date.parse(c.date)-Date.parse(t.date)) > 10*dayMs) continue;
+      if((t.name||"").includes(c.name||"") || (c.name||"").includes(t.name||"")){
+        usedCards.add(c);
+        return true;
+      }
+    }
+    return false;
+  };
+  const fixedNames = new Set();
+  for(const it of (DB.fixedItems||[])){
+    if(it.name) fixedNames.add(it.name);
+    for(const a of (it.aliases||[])) fixedNames.add(a);
+  }
+  const hasUserEdit = t=> !!t.adv || t.manual===true || fixedNames.has(t.name);
+  DB.txns = DB.txns.filter(t=>{
+    if(!(t.source||"").includes("楽天市場")) return true;
+    if(isDup(t) && !hasUserEdit(t)) return false;
+    if((t.name||"").includes("【ふるさと納税】")){
+      t.category = "その他・未分類";
+      t.item = "ふるさと納税";
+      t.section = "monthly";
+    }
+    return true;
+  });
+  DB.migratedRakutenDupV1 = true;
+  return true;
+}
+/* 医療費カテゴリ新設に伴い、その他・未分類に入っていた診療費・調剤費等を
+   一度だけ医療費へ移し替える（自由支出側のままなので集計の数字は変わらない）。 */
+function migrateMedicalCategory(){
+  if(DB.migratedMedicalCatV1) return false;
+  for(const t of DB.txns){
+    if(t.category==="その他・未分類" && /診療費|調剤費|医療費/.test((t.name||"")+" "+(t.item||""))){
+      t.category = "医療費";
+      t.item = "医療費";
+      t.section = "monthly";
+    }
+  }
+  DB.migratedMedicalCatV1 = true;
+  return true;
+}
+const DEFAULT_COMM_ITEMS = [{ name: "通信費", amount: 5000 }];
+function commItems(){
+  return DB && DB.budgets && Array.isArray(DB.budgets.commItems) ? DB.budgets.commItems : DEFAULT_COMM_ITEMS;
+}
+function ensureCommItems(){
+  DB.budgets = DB.budgets || {};
+  if(!Array.isArray(DB.budgets.commItems)) DB.budgets.commItems = JSON.parse(JSON.stringify(DEFAULT_COMM_ITEMS));
+  return DB.budgets.commItems;
+}
+function commMonthlyTotal(){ return commItems().reduce((a,it)=>a+(+it.amount||0),0); }
+/* 通信費の2か月分請求の割り当て（2026-12-18 ユーザー決定）:
+   実績が確定する前は根拠月額（予算）で計算し、2か月分と判定できる
+   請求が届いたら金額を前月と今月で半分ずつに割って、さかのぼって
+   確定させる。判定は支払先ごと・明細ごとに行う:
+   - その月に実績明細があり、前月に同じ支払先の実績明細が無く、
+     金額（立替分差引後）が根拠月額の1.5倍以上なら2か月分とみなす
+     （端数は今月側へ）。
+   - 割り当てられた月はその額を計上し、それ以外の月は根拠月額のまま
+     （毎月の通常請求は従来通り予算額で引当し、差は年末精算）。
+   判定は明細ごとではなく支払先の月合計で行う（1か月分の額が2回届く場合のように
+   1か月分の額が2回届いた場合も、月合計が1.5倍以上なら分割する。
+   2026-12-18 ユーザー決定）。povoは分けない（同日決定）。
+   割り当て合計は実績合計と一致するので、年末精算の
+   恒等式（残り合計＋精算＝枠累計−全支出）は従来通り成り立つ。 */
+function commPayeeIndex(name, items){
+  const payee = payeeName(name);
+  return items.findIndex(it=>{
+    const basis = payeeName(it.name);
+    return basis && payee && (payee===basis || payee.startsWith(basis) || basis.startsWith(payee));
+  });
+}
+function commSplitAllocations(items){
+  const monthIdx = t=> (+t.date.slice(0,4))*12 + (+t.date.slice(5,7)-1);
+  const matched = [];
+  const actualMonths = items.map(()=>new Set());
+  for(const t of DB.txns){
+    if(!isExp(t) || t.section==="annual" || t.category!=="通信費") continue;
+    const idx = commPayeeIndex(t.name, items);
+    if(idx<0) continue;
+    matched.push({ t, idx, mi: monthIdx(t) });
+    actualMonths[idx].add(monthIdx(t));
+  }
+  const alloc = new Map();
+  const add = (idx, mi, amount)=>{
+    const k = idx+":"+mi;
+    alloc.set(k, (alloc.get(k)||0) + amount);
+  };
+  const monthTotals = new Map();
+  for(const { t, idx, mi } of matched){
+    const k = idx+":"+mi;
+    monthTotals.set(k, (monthTotals.get(k)||0) + netAmt(t));
+  }
+  for(const [k, amt] of monthTotals){
+    const [idx, mi] = k.split(":").map(Number);
+    const basis = +items[idx].amount||0;
+    if(basis>0 && amt >= basis*1.5 && !actualMonths[idx].has(mi-1) && !/povo|ポヴォ/i.test(items[idx].name)){
+      const prev = Math.floor(amt/2);
+      add(idx, mi-1, prev);
+      add(idx, mi, amt-prev);
+    }
+  }
+  return alloc;
+}
+function commReserveInfo(y, m){
+  const items = commItems();
+  const alloc = commSplitAllocations(items);
+  const mi = y*12 + (m-1);
+  const rows = items.map((it,i)=>{
+    const allocated = alloc.get(i+":"+mi);
+    const split = allocated!=null;
+    return { item: it, basis: +it.amount||0, split,
+             amount: split ? allocated : (+it.amount||0) };
+  });
+  return { rows, total: rows.reduce((a,r)=>a+r.amount,0) };
+}
+function commAnnualBudget(){ return commMonthlyTotal()*12; }
+function syncCommAnnualBudget(){
+  DB.budgets = DB.budgets || {};
+  DB.budgets.annual = DB.budgets.annual || {};
+  DB.budgets.annual["通信費"] = commAnnualBudget();
+}
+function migrateCommBudgetItems(){
+  if(DB.migratedCommBudgetItemsV1) return false;
+  ensureCommItems();
+  syncCommAnnualBudget();
+  DB.migratedCommBudgetItemsV1 = true;
+  return true;
+}
+function loadDB(){
+  seedMergedCount = 0;
+  try{ const raw = localStorage.getItem(LS_KEY); if(raw){ DB = JSON.parse(raw); if(!Array.isArray(DB.fixedItems)) DB.fixedItems = []; if(!Array.isArray(DB.txns)) DB.txns = []; const nBefore = DB.txns.length; DB.txns = DB.txns.filter(t=>t.type!=="精算"); const migrated = migrateFurusatoIijToFree(); const migrated2 = migrateRakutenMarketDuplicates(); const migrated3 = migrateCommBudgetItems(); const migrated4 = migrateMedicalCategory(); mergeSeed(); if(migrated || migrated2 || migrated3 || migrated4 || DB.txns.length!==nBefore) saveDB(); return; } }catch(e){}
+  DB = JSON.parse(JSON.stringify({ txns: SEED_TXNS, budgets: SEED_BUDGETS, fixedItems: [], seedMerged: SEED_ID, migratedFurusatoIijFreeV1: true, migratedRakutenDupV1: true, migratedCommBudgetItemsV1: true, migratedMedicalCatV1: true }));
+}
+/* 重複判定用の複合キー（日付|出所|摘要|金額|収支）。
+   摘要は比較前に正規化する: MF側で明細名の表記が変わっても同一明細と
+   判定できるよう、既知の表記揺れを吸収する（2026-12-17に楽天カード明細
+   18件の表記変更で実際に発生）:
+   - 先頭の「VISA国内利用 VS 」を除去
+   - 「11ガツブン」→「11月分」
+   - 末尾の数字列（伝票番号など。例「店名 7110862010880 03824」
+     「店名 0.00」）を除去
+   - 連続空白を詰める
+   表示名や固定費登録の名前完全一致には影響しない。 */
+function normName(s){
+  return String(s==null?"":s)
+    .replace(/^\s*VISA国内利用\s*VS\s*/,"")
+    .replace(/(\d+)ガツブン/g,"$1月分")
+    .replace(/(\s+\d[\d.]*)+$/,"")
+    .replace(/\s+/g," ").trim();
+}
+function txnKey(t){ return [t.date,t.source,normName(t.name),t.amount,t.type].join("|"); }
+/* シード世代が変わっていたら、保存済みDBに無いシード明細だけを追加する。
+   重複判定は取り込み機能と同じ複合キーの件数ベース。
+   既存明細・固定費項目・予算設定は一切変更しない。 */
+function mergeSeed(){
+  if(DB.seedMerged === SEED_ID) return;
+  const key = txnKey;
+  const bag = {};
+  for(const t of DB.txns){ const k = key(t); bag[k] = (bag[k]||0)+1; }
+  let nid = DB.txns.reduce((a,t)=>Math.max(a,t.id||0),0)+1;
+  let added = 0;
+  for(const st of SEED_TXNS){
+    const k = key(st);
+    if(bag[k]>0){ bag[k]--; continue; }
+    const t = JSON.parse(JSON.stringify(st));
+    t.id = nid++;
+    DB.txns.push(t);
+    added++;
+  }
+  DB.seedMerged = SEED_ID;
+  seedMergedCount = added;
+  saveDB();
+}
+/* ---------- GitHub同期 ----------
+   データの正本は Private リポジトリ mbrbjjkb-jpg/kakeibo の data.json
+   （DB全体: txns / budgets / fixedItems / 各種フラグ）。
+   アクセストークンはこの端末の localStorage にだけ保存し、
+   DBやdata.jsonには絶対に入れない。
+   - 起動時: トークンがあれば data.json を読んで表示する。取得に失敗したら
+     端末内データを表示し、その旨を状態表示に出す。
+   - 未送信の編集が残っている場合（ghDirty）は上書きで消さず、GitHub側の
+     新しい明細（自動取得分など）を取り込んでから送信する。
+   - 編集保存時: 端末内保存に加えてGitHubへ書き戻す。競合したら最新の
+     shaを読み直して1回だけ再試行する。 */
+const GH_REPO = "mbrbjjkb-jpg/kakeibo";
+const GH_PATH = "data.json";
+const GH_TOKEN_KEY = LS_KEY + ":ghToken";
+const GH_SHA_KEY = LS_KEY + ":ghSha";
+const GH_DIRTY_KEY = LS_KEY + ":ghDirty";
+const GH_SYNCED_KEY = LS_KEY + ":ghSyncedAt";
+let ghState = "off"; /* off | loading | saving | ok | error */
+let ghMessage = "";
+let ghSuppressPush = false;
+let ghPushTimer = null;
+let ghPushing = false;
+let ghPushQueued = false;
+function ghToken(){ try{ return localStorage.getItem(GH_TOKEN_KEY) || ""; }catch(e){ return ""; } }
+function ghUrl(){ return "https://api.github.com/repos/" + GH_REPO + "/contents/" + GH_PATH; }
+function ghHeaders(){ return { "Authorization": "Bearer " + ghToken(), "Accept": "application/vnd.github+json" }; }
+function ghFmtTime(iso){
+  const d = new Date(iso);
+  if(isNaN(d.getTime())) return "";
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  return (d.getMonth()+1) + "月" + d.getDate() + "日 " + d.getHours() + "時" + mm + "分";
+}
+function ghStatusText(){
+  if(!ghToken()) return "GitHub未接続（データはこの端末内だけに保存されています。接続は「予算・設定」から）";
+  if(ghState === "loading") return "GitHubからデータを読み込んでいます…";
+  if(ghState === "saving") return "GitHubへ保存しています…";
+  if(ghState === "error") return ghMessage || "GitHubとの同期に失敗しました。データはこの端末内に保存されています";
+  let at = "";
+  try{ at = localStorage.getItem(GH_SYNCED_KEY) || ""; }catch(e){}
+  return "GitHubと同期済み" + (at ? "（" + ghFmtTime(at) + "）" : "");
+}
+function renderGhStatus(){
+  const el = document.querySelector("#gh-status");
+  if(el) el.textContent = ghStatusText();
+  const el2 = document.querySelector("#gh-status-settings");
+  if(el2) el2.textContent = ghStatusText();
+}
+function ghB64Encode(str){
+  const bytes = new TextEncoder().encode(str);
+  let bin = "";
+  for(let i = 0; i < bytes.length; i += 0x8000){
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(bin);
+}
+function ghB64Decode(b64){
+  const bin = atob(String(b64).replace(/\s/g, ""));
+  const bytes = new Uint8Array(bin.length);
+  for(let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+async function ghFetchRemote(){
+  const res = await fetch(ghUrl() + "?ref=main", { headers: ghHeaders(), cache: "no-store" });
+  if(res.status === 404) return null;
+  if(!res.ok) throw new Error("HTTP " + res.status);
+  const j = await res.json();
+  return { sha: j.sha, db: JSON.parse(ghB64Decode(j.content)) };
+}
+function ghApplyRemoteDb(remoteDb){
+  DB = remoteDb;
+  if(!Array.isArray(DB.fixedItems)) DB.fixedItems = [];
+  if(!Array.isArray(DB.txns)) DB.txns = [];
+  DB.txns = DB.txns.filter(t => t.type !== "精算");
+  migrateFurusatoIijToFree();
+  migrateRakutenMarketDuplicates();
+  migrateCommBudgetItems();
+  migrateMedicalCategory();
+  mergeSeed();
+}
+/* GitHub側にだけある明細を取り込む（未送信編集があるときの合流用）。
+   重複判定はシード取り込みと同じ正規化キーの件数ベース。 */
+function ghMergeRemoteTxns(remoteDb){
+  const bag = {};
+  for(const t of DB.txns){ const k = txnKey(t); bag[k] = (bag[k] || 0) + 1; }
+  let nid = DB.txns.reduce((a, t) => Math.max(a, t.id || 0), 0) + 1;
+  let added = 0;
+  for(const rt of (remoteDb.txns || [])){
+    const k = txnKey(rt);
+    if(bag[k] > 0){ bag[k]--; continue; }
+    const t = JSON.parse(JSON.stringify(rt));
+    t.id = nid++;
+    DB.txns.push(t);
+    added++;
+  }
+  return added;
+}
+function ghMarkDirtyAndSchedule(){
+  if(ghSuppressPush || !ghToken()) return;
+  try{ localStorage.setItem(GH_DIRTY_KEY, "1"); }catch(e){}
+  if(ghPushTimer) clearTimeout(ghPushTimer);
+  ghPushTimer = setTimeout(() => { ghPushTimer = null; ghPush(); }, 1200);
+}
+async function ghPush(){
+  if(!ghToken()) return false;
+  if(ghPushing){ ghPushQueued = true; return false; }
+  ghPushing = true;
+  ghState = "saving";
+  renderGhStatus();
+  try{
+    let sha = null;
+    try{ sha = localStorage.getItem(GH_SHA_KEY); }catch(e){}
+    for(let attempt = 0; attempt < 2; attempt++){
+      const body = { message: "家計簿データを更新", content: ghB64Encode(JSON.stringify(DB, null, 1)), branch: "main" };
+      if(sha) body.sha = sha;
+      const res = await fetch(ghUrl(), {
+        method: "PUT",
+        headers: Object.assign({}, ghHeaders(), { "Content-Type": "application/json" }),
+        body: JSON.stringify(body)
+      });
+      if(res.ok){
+        const j = await res.json();
+        try{
+          if(j.content && j.content.sha) localStorage.setItem(GH_SHA_KEY, j.content.sha);
+          localStorage.removeItem(GH_DIRTY_KEY);
+          localStorage.setItem(GH_SYNCED_KEY, new Date().toISOString());
+        }catch(e){}
+        ghState = "ok";
+        ghMessage = "";
+        renderGhStatus();
+        return true;
+      }
+      if((res.status === 409 || res.status === 422) && attempt === 0){
+        const remote = await ghFetchRemote();
+        sha = remote ? remote.sha : null;
+        continue;
+      }
+      throw new Error("HTTP " + res.status);
+    }
+    return false;
+  }catch(e){
+    ghState = "error";
+    ghMessage = "GitHubへの保存に失敗しました。データはこの端末内に保存されています（次に開いたときに送り直します）";
+    renderGhStatus();
+    return false;
+  }finally{
+    ghPushing = false;
+    if(ghPushQueued){ ghPushQueued = false; ghPush(); }
+  }
+}
+async function ghPull(){
+  ghState = "loading";
+  renderGhStatus();
+  try{
+    const remote = await ghFetchRemote();
+    if(!remote){
+      ghState = "error";
+      ghMessage = "GitHubにまだデータがありません。「予算・設定」の「この端末のデータをGitHubへアップロード」を押してください";
+      renderGhStatus();
+      return false;
+    }
+    ghSuppressPush = true;
+    try{ ghApplyRemoteDb(remote.db); saveLocalOnly(); }finally{ ghSuppressPush = false; }
+    try{
+      localStorage.setItem(GH_SHA_KEY, remote.sha);
+      localStorage.removeItem(GH_DIRTY_KEY);
+      localStorage.setItem(GH_SYNCED_KEY, new Date().toISOString());
+    }catch(e){}
+    ghState = "ok";
+    ghMessage = "";
+    refreshToday();
+    renderAll();
+    renderGhStatus();
+    return true;
+  }catch(e){
+    ghState = "error";
+    ghMessage = "GitHubから読み込めませんでした。この端末内のデータを表示しています";
+    renderGhStatus();
+    return false;
+  }
+}
+async function ghInit(){
+  renderGhStatus();
+  if(!ghToken()) return;
+  let dirty = false;
+  try{ dirty = !!localStorage.getItem(GH_DIRTY_KEY); }catch(e){}
+  if(!dirty){ await ghPull(); return; }
+  /* 未送信の編集がある: GitHub側の新しい明細を取り込んでから送信する */
+  ghState = "loading";
+  renderGhStatus();
+  try{
+    const remote = await ghFetchRemote();
+    if(remote){
+      ghSuppressPush = true;
+      try{ ghMergeRemoteTxns(remote.db); saveLocalOnly(); }finally{ ghSuppressPush = false; }
+      try{ localStorage.setItem(GH_SHA_KEY, remote.sha); }catch(e){}
+      refreshToday();
+      renderAll();
+    }
+  }catch(e){ /* 読み込みに失敗しても送信は試みる */ }
+  await ghPush();
+}
+async function ghUploadLocal(){
+  if(!ghToken()){ alert("先にアクセストークンを保存してください"); return; }
+  if(!confirm("この端末の家計簿データをGitHubへアップロードします。GitHub上の今のデータは置き換わります。よろしいですか？")) return;
+  try{
+    const remote = await ghFetchRemote();
+    if(remote) localStorage.setItem(GH_SHA_KEY, remote.sha);
+    else localStorage.removeItem(GH_SHA_KEY);
+  }catch(e){}
+  try{ localStorage.setItem(GH_DIRTY_KEY, "1"); }catch(e){}
+  const ok = await ghPush();
+  if(ok) alert("GitHubへアップロードしました");
+  renderAll();
+  renderGhStatus();
+}
+async function ghDownloadRemote(){
+  if(!ghToken()){ alert("先にアクセストークンを保存してください"); return; }
+  if(!confirm("GitHubのデータを読み込んで、この端末の表示を置き換えます。よろしいですか？")) return;
+  await ghPull();
+}
+function saveLocalOnly(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(DB)); }catch(e){} }
+function saveDB(){ saveLocalOnly(); ghMarkDirtyAndSchedule(); }
+ghSuppressPush = true;
+loadDB();
+ghSuppressPush = false;
+const $ = s => document.querySelector(s);
+const yen = n => (n<0?"\u2212":"") + Math.abs(Math.round(n)).toLocaleString("ja-JP") + "\u5186";
+const esc = s => String(s==null?"":s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const yr = t => t.date.slice(0,4), mo = t => +t.date.slice(5,7);
+function todayStr(){ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+let TODAY = DB.txns.reduce((a,t)=> t.date>a?t.date:a, "") || SEED_TXNS.reduce((a,t)=> t.date>a?t.date:a, "") || todayStr();
+let CUR_Y = +TODAY.slice(0,4), CUR_M = +TODAY.slice(5,7);
+function refreshToday(){
+  TODAY = DB.txns.reduce((a,t)=> t.date>a?t.date:a, "") || SEED_TXNS.reduce((a,t)=> t.date>a?t.date:a, "") || todayStr();
+  CUR_Y = +TODAY.slice(0,4); CUR_M = +TODAY.slice(5,7); CUR_IDX = ymIdx(CUR_Y, CUR_M);
+}
+const UTIL_ITEMS = ["\u96fb\u6c17\u4ee3","\u30ac\u30b9\u4ee3","\u6c34\u9053\u4ee3"];
+const MONTH_CATS = ["\u98df\u8cbb\u30fb\u65e5\u7528\u54c1","\u6c34\u9053\u5149\u71b1\u8cbb","\u901a\u4fe1\u8cbb","\u901a\u8ca9\u30fb\u8cb7\u3044\u7269","\u8da3\u5473\u30fb\u5a2f\u697d","\u4ea4\u901a\u8cbb","\u533b\u7642\u8cbb","\u305d\u306e\u4ed6\u30fb\u672a\u5206\u985e"];
+function advAmt(t){ if(!t.adv) return 0; return t.adv.amount!=null ? t.adv.amount : t.amount; }
+function netAmt(t){ return t.amount - advAmt(t); }
+function isExp(t){ return t.type==="\u652f\u51fa"; }
+function sumTx(f){ return DB.txns.filter(f).reduce((a,t)=>a+t.amount,0); }
+function sumNet(f){ return DB.txns.filter(f).reduce((a,t)=>a+netAmt(t),0); }
+function advSum(f){ return DB.txns.filter(f).reduce((a,t)=>a+advAmt(t),0); }
+function expSum(y, m, cat, item){
+  return sumNet(t=> isExp(t) && t.section!=="annual" && yr(t)===String(y) && (m==null||mo(t)===m) && (cat==null||t.category===cat) && (item==null||t.item===item));
+}
+function annualExpSum(y, item){
+  return sumNet(t=> isExp(t) && t.section==="annual" && yr(t)===String(y) && (item==null||t.item===item));
+}
+function incomeSum(y, m){ return sumTx(t=> t.type==="\u53ce\u5165" && yr(t)===String(y) && (m==null||mo(t)===m)); }
+function utilMonthBudget(y, item, m){
+  const per = (DB.budgets.utilMonthly||{})[String(y)];
+  if(per && per[item] && per[item][m-1]!=null) return per[item][m-1];
+  const prev = expSum(y-1, m, "\u6c34\u9053\u5149\u71b1\u8cbb", item);
+  if(prev>0) return prev;
+  const prevYear = expSum(y-1, null, "\u6c34\u9053\u5149\u71b1\u8cbb", item);
+  if(prevYear>0) return Math.round(prevYear/12);
+  return 0;
+}
+function monthBudget(y, m, cat){
+  if(cat==="\u6c34\u9053\u5149\u71b1\u8cbb") return UTIL_ITEMS.reduce((a,it)=>a+utilMonthBudget(y,it,m),0);
+  if(cat==="\u901a\u4fe1\u8cbb") return commMonthlyTotal();
+  const a = (DB.budgets.annual||{})[cat];
+  return a!=null ? a/12 : 0;
+}
+function yearBudget(y, cat){
+  if(cat==="\u6c34\u9053\u5149\u71b1\u8cbb") return UTIL_ITEMS.reduce((a,it)=> a + Array.from({length:12},(_,i)=>utilMonthBudget(y,it,i+1)).reduce((x,v)=>x+v,0), 0);
+  if(cat==="\u901a\u4fe1\u8cbb") return commAnnualBudget();
+  const a = (DB.budgets.annual||{})[cat];
+  return a!=null ? a : 0;
+}
+function annualItemBudget(item){ const b=(DB.budgets.annualItems||{})[item]; return b!=null?b:0; }
+function forecast(y, cat){
+  const ytd = expSum(y, null, cat);
+  if(y < CUR_Y) return ytd;
+  if(y > CUR_Y) return yearBudget(y, cat);
+  if(cat==="\u6c34\u9053\u5149\u71b1\u8cbb"){
+    let rest = 0;
+    for(let m=CUR_M+1;m<=12;m++) rest += expSum(y-1, m, cat);
+    return ytd + rest;
+  }
+  return CUR_M>0 ? Math.round(ytd/CUR_M*12) : ytd;
+}
+function forecastAnnualItem(y, item){
+  const ytd = annualExpSum(y, item);
+  if(y < CUR_Y) return ytd;
+  if(y > CUR_Y) return annualItemBudget(item);
+  let prevRest = 0;
+  for(const t of DB.txns){ if(isExp(t) && t.section==="annual" && t.item===item && yr(t)===String(y-1) && mo(t)>CUR_M) prevRest += netAmt(t); }
+  return ytd + prevRest;
+}
+/* ---------- 月10万円枠モデル ---------- */
+function frameAmount(){ const f = DB.budgets.frame; return (f!=null && +f>0) ? +f : 100000; }
+function savingsStart(){ const s = DB.budgets.savingsStart; return (typeof s==="string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(s)) ? s : "2026-01"; }
+function annualItemsBudgetTotal(){ return Object.values(DB.budgets.annualItems||{}).reduce((a,v)=>a+(+v||0),0); }
+const FREE_CATS = ["通販・買い物","趣味・娯楽","交通費","医療費","その他・未分類"];
+const CAT_COLORS = {"食費・日用品":"#e8833a","水道光熱費":"#4a90d9","通信費":"#7a6fd0","通販・買い物":"#d96fb0","趣味・娯楽":"#9b59b6","交通費":"#2aa198","医療費":"#c0392b","その他・未分類":"#999999"};
+function catDot(cat){ const col = CAT_COLORS[cat]; return col ? `<span class="cat-dot" style="background:${col}"></span>` : ""; }
+function fixedItems(){ return Array.isArray(DB.fixedItems) ? DB.fixedItems : []; }
+function fixedAliases(it){ return it && Array.isArray(it.aliases) ? it.aliases : []; }
+function findFixedRegistration(name){
+  const items = fixedItems();
+  let idx = items.findIndex(it=>it.name===name);
+  if(idx>=0) return { item: items[idx], index: idx, viaAlias: false };
+  idx = items.findIndex(it=>fixedAliases(it).includes(name));
+  if(idx>=0) return { item: items[idx], index: idx, viaAlias: true };
+  return null;
+}
+function fixedNameTaken(name, exceptIndex){
+  return fixedItems().some((it,i)=> (i!==exceptIndex && it.name===name) || fixedAliases(it).includes(name));
+}
+function registeredFixedMonthlyTotal(){ return fixedItems().reduce((a,it)=>a+(+it.amount||0),0); }
+function isRegisteredFixed(t){ return isExp(t) && !!findFixedRegistration(t.name); }
+function expSumExclFixed(y, m, cats){
+  return sumNet(t=> isExp(t) && t.section!=="annual" && yr(t)===String(y) && (m==null||mo(t)===m) && cats.includes(t.category) && !isRegisteredFixed(t));
+}
+function registeredFixedYearActual(Y){
+  // 年間項目・水道光熱費・通信費は既に固定費実績に入っているため二重に加えない
+  return sumNet(t=> isRegisteredFixed(t) && t.section!=="annual" && (t.category==="食費・日用品" || FREE_CATS.includes(t.category)) && yr(t)===String(Y));
+}
+function fixedReserveParts(y, m){
+  return {
+    annual: Math.round(annualItemsBudgetTotal()/12),
+    util: UTIL_ITEMS.reduce((a,it)=>a+utilMonthBudget(y,it,m),0),
+    comm: Math.round(commReserveInfo(y,m).total),
+    registered: registeredFixedMonthlyTotal()
+  };
+}
+function fixedReserve(y, m){ const p = fixedReserveParts(y,m); return p.annual + p.util + p.comm + p.registered; }
+function monthWaterfall(y, m){
+  const frame = frameAmount();
+  const parts = fixedReserveParts(y,m);
+  const reserve = parts.annual + parts.util + parts.comm + parts.registered;
+  const food = expSumExclFixed(y,m,["食費・日用品"]);
+  const freeSpend = expSumExclFixed(y,m,FREE_CATS);
+  return { frame, reserve, reserveParts: parts, food, freeSpend, remainder: frame - reserve - food - freeSpend };
+}
+function fixedYearBudget(Y){
+  // 月々の引当（端数処理込み）の年間合計と一致させることで、年末精算の恒等式を保つ
+  let total = 0;
+  for(let m=1;m<=12;m++) total += fixedReserve(Y,m);
+  return total;
+}
+function fixedYearActual(Y){ return annualExpSum(Y,null) + expSum(Y,null,"水道光熱費") + expSum(Y,null,"通信費") + registeredFixedYearActual(Y); }
+function yearSettlement(Y){ return fixedYearBudget(Y) - fixedYearActual(Y); }
+function ymIdx(y, m){ return y*12 + (m-1); }
+/* 記録の開始は2025年12月。選択できる年月は2025年12月〜今月まで */
+const START_Y = 2025, START_M = 12;
+const START_IDX = ymIdx(START_Y, START_M);
+let CUR_IDX = ymIdx(CUR_Y, CUR_M);
+function inRange(y, m){ const i = ymIdx(y, m); return i >= START_IDX && i <= CUR_IDX; }
+function clampState(){
+  let i = ymIdx(state.year, state.month);
+  if(!(i >= START_IDX)) i = START_IDX;
+  if(i > CUR_IDX) i = CUR_IDX;
+  state.year = Math.floor(i/12); state.month = i%12 + 1;
+}
+function savingsThrough(y, m){
+  const sp = savingsStart().split("-").map(Number);
+  const startIdx = ymIdx(sp[0], sp[1]), endIdx = ymIdx(y, m);
+  if(endIdx < startIdx) return null;
+  let total = 0;
+  for(let idx=startIdx; idx<=endIdx; idx++){
+    const yy = Math.floor(idx/12), mm = idx%12 + 1;
+    total += monthWaterfall(yy, mm).remainder;
+    if(mm===12 && startIdx <= ymIdx(yy,1) && idx < ymIdx(CUR_Y, CUR_M)) total += yearSettlement(yy);
+  }
+  return total;
+}
+function savingsBalance(){
+  const prev = ymIdx(CUR_Y, CUR_M) - 1;
+  const v = savingsThrough(Math.floor(prev/12), prev%12 + 1);
+  return v==null ? 0 : v;
+}
+function savingsBalanceProjected(){ return savingsBalance() + monthWaterfall(CUR_Y, CUR_M).remainder; }
+function wfTxnList(list){
+  if(!list.length) return `<p class="muted">この月の明細はありません</p>`;
+  return `<table><tr><th>日付</th><th>内容</th><th>カテゴリ</th><th>出所</th><th>金額</th></tr>${list.map(t=> txnRow(t) + (t.adv? advChildRow(t):"")).join("")}</table>`;
+}
+function wfDetail(y, m, w){
+  const segKey = state.wfSeg;
+  if(!segKey) return "";
+  const inMonth = t=> isExp(t) && yr(t)===String(y) && mo(t)===m;
+  const byDate = (a,b)=> a.date<b.date?-1:(a.date>b.date?1:a.id-b.id);
+  if(segKey==="food" || segKey==="free"){
+    const cats = segKey==="food" ? ["食費・日用品"] : FREE_CATS;
+    const list = DB.txns.filter(t=> inMonth(t) && t.section!=="annual" && cats.includes(t.category) && !isRegisteredFixed(t)).sort(byDate);
+    const subtotal = list.reduce((a,t)=>a+netAmt(t),0);
+    const title = segKey==="food" ? "食費・日用品の内訳" : "自由支出の内訳";
+    let catSub = "";
+    if(segKey==="free"){
+      const rows = FREE_CATS.map(c=>{
+        const v = list.filter(t=>t.category===c).reduce((a,t)=>a+netAmt(t),0);
+        return v!==0 ? `<tr><td>${catDot(c)}${esc(c)}</td><td>${yen(v)}</td></tr>` : "";
+      }).join("");
+      if(rows) catSub = `<table>${rows}</table>`;
+    }
+    return `<div class="wf-detail"><h3>${title}</h3>${catSub}${wfTxnList(list)}
+      <table><tr class="subtotal"><td>小計</td><td>${yen(subtotal)}</td></tr></table></div>`;
+  }
+  if(segKey==="fixed"){
+    const p = w.reserveParts;
+    const actualInfo = list => ({ count: list.length, total: list.reduce((a,t)=>a+netAmt(t),0) });
+    const fixedRow = (label, reserve, info, actualText) =>
+      `<tr class="fixed-child ${info.count?"fixed-actual":"fixed-estimate"}"><td>${label}</td><td class="fixed-status-cell"><span class="fixed-status">${info.count?"実績":"概算"}</span></td><td>${yen(reserve)}</td><td>${info.count?esc(actualText||yen(info.total)):"—"}</td></tr>`;
+    const groupRow = (label, reserve, actual) =>
+      `<tr class="fixed-group"><td>${label}</td><td></td><td>${yen(reserve)}</td><td>${actual==null?"":yen(actual)}</td></tr>`;
+    const totalRow = (label, reserve) =>
+      `<tr class="fixed-total"><td>${label}</td><td></td><td>${yen(reserve)}</td><td></td></tr>`;
+
+    const annualInfos = Object.keys(DB.budgets.annualItems||{}).map(item=>{
+      const list = DB.txns.filter(t=>{
+        const name = String(t.name||"");
+        return isExp(t) && t.section==="annual" && yr(t)===String(y) && mo(t)<=m &&
+          (t.item===item || name.includes(item) ||
+           (item==="固定資産税" && name.includes("固定資産")) ||
+           (item==="軽自動車税" && (name.includes("軽自税") || name.includes("軽自動車"))));
+      });
+      return actualInfo(list);
+    });
+    const annualRows = Object.entries(DB.budgets.annualItems||{}).map(([item, annual], i)=>{
+      const info = annualInfos[i];
+      return fixedRow(
+        `${esc(item)}<span class="muted">（年予算 ${yen(+annual||0)} ÷ 12）</span>`,
+        Math.round((+annual||0)/12), info, `年計 ${yen(info.total)}`);
+    }).join("");
+    const annualActualTotal = annualInfos.reduce((a,info)=>a+info.total,0);
+
+    const utilInfos = UTIL_ITEMS.map(it=> actualInfo(DB.txns.filter(t=>
+      inMonth(t) && t.section!=="annual" && t.category==="水道光熱費" && t.item===it)));
+    const utilRows = UTIL_ITEMS.map((it,i)=>
+      fixedRow(`水道光熱費・${esc(it)}<span class="muted">（この月の予算）</span>`,
+        utilMonthBudget(y,it,m), utilInfos[i])).join("");
+    const utilActualTotal = utilInfos.reduce((a,info)=>a+info.total,0);
+
+    const commBasisItems = commItems();
+    const commInfos = commBasisItems.map(()=>({ count:0, total:0 }));
+    for(const t of DB.txns){
+      if(!inMonth(t) || t.section==="annual" || t.category!=="通信費") continue;
+      const idx = commPayeeIndex(t.name, commBasisItems);
+      if(idx>=0){ commInfos[idx].count++; commInfos[idx].total += netAmt(t); }
+    }
+    const commAlloc = commReserveInfo(y,m);
+    const commRows = commAlloc.rows.map((r,i)=>{
+      const info = r.split ? { count:1, total:r.amount } : commInfos[i];
+      const note = r.split ? "（2か月分を半分ずつ）" : "（根拠月額）";
+      return fixedRow(`通信費・${esc(r.item.name)}<span class="muted">${note}</span>`,
+        r.amount, info);
+    }).join("");
+    const commActualTotal = commAlloc.rows.reduce((a,r,i)=>
+      a + (r.split ? r.amount : commInfos[i].total), 0);
+    const commAnnual = commAnnualBudget();
+
+    const registeredInfos = fixedItems().map(it=>{
+      const names = [it.name, ...fixedAliases(it)];
+      return actualInfo(DB.txns.filter(t=> inMonth(t) && names.includes(t.name)));
+    });
+    const registeredRows = fixedItems().map((it,i)=>{
+      const aliases = fixedAliases(it);
+      const aliasText = aliases.length ? `<span class="muted">（別名: ${aliases.map(esc).join("、")}）</span>` : "";
+      return fixedRow(`${esc(it.name)}${aliasText}<span class="muted">（登録固定費・月額）</span>`,
+        +it.amount||0, registeredInfos[i]);
+    }).join("");
+    const registeredActualTotal = registeredInfos.reduce((a,info)=>a+info.total,0);
+
+    const actual = DB.txns.filter(t=> inMonth(t) && (t.section==="annual" || t.category==="水道光熱費" || t.category==="通信費" || isRegisteredFixed(t))).sort(byDate);
+    const actualTotal = actual.reduce((a,t)=>a+netAmt(t),0);
+    return `<div class="wf-detail">
+      <h3>固定費引当の内訳</h3>
+      <p class="muted">太字の「実績」は実績明細が届いた項目、通常表示の「概算」はまだ届いていない項目です。年間項目の実績額は、その年の表示月までの支払い合計です。通信費の2か月分請求は、前月と今月に半分ずつ割り当てて表示します。</p>
+      <table>
+        <tr><th>項目</th><th>状態</th><th>引当</th><th>実績</th></tr>
+        ${groupRow(`年間項目引当<span class="muted">（端数調整含む）</span>`, p.annual, annualActualTotal)}
+        ${annualRows}
+        ${groupRow("水道光熱費", p.util, utilActualTotal)}
+        ${utilRows}
+        ${groupRow(`通信費<span class="muted">（根拠内訳の月額合計 ${yen(commMonthlyTotal())} × 12か月＝年予算 ${yen(commAnnual)}）</span>`, p.comm, commActualTotal)}
+        ${commRows}
+        ${fixedItems().length?groupRow("登録固定費", p.registered, registeredActualTotal):""}
+        ${registeredRows}
+        ${totalRow("引当合計", w.reserve)}
+      </table>
+      <h3>今月の実績明細</h3>
+      ${wfTxnList(actual)}
+      <table><tr class="subtotal"><td>実績小計</td><td>${yen(actualTotal)}</td></tr></table>
+      <p class="muted">実績との差は年末に別枠で精算します。</p>
+    </div>`;
+  }
+  if(segKey==="remain"){
+    return `<div class="wf-detail"><h3>残りの計算</h3>
+      <table>
+        <tr><td>月の枠</td><td>${yen(w.frame)}</td></tr>
+        <tr><td>− 固定費引当</td><td>−${yen(w.reserve)}</td></tr>
+        <tr><td>− 食費・日用品</td><td>−${yen(w.food)}</td></tr>
+        <tr><td>− 自由支出</td><td>−${yen(w.freeSpend)}</td></tr>
+        <tr class="subtotal"><td>＝ 残り</td><td class="${w.remainder<0?"neg":""}">${yen(w.remainder)}</td></tr>
+      </table>
+      <p class="muted">月の残りは別枠残高に積み上がります。</p>
+    </div>`;
+  }
+  return "";
+}
+function waterfallPanel(y, m){
+  const w = monthWaterfall(y,m);
+  const spent = w.reserve + w.food + w.freeSpend;
+  const denom = Math.max(w.frame, spent, 1);
+  const segs = [
+    ["fixed", "固定費引当", w.reserve, "#8a8f98"],
+    ["food", "食費・日用品", w.food, "#e8833a"],
+    ["free", "自由支出", w.freeSpend, "#e05299"],
+    ["remain", "残り", w.remainder, "#39b54a"]
+  ];
+  const segHtml = segs.map(([key, label, val, col])=>{
+    if(!(val>0)) return "";
+    const width = val/denom*100;
+    const lbl = width>=15 ? `${esc(label)} ${yen(val)}` : (width>=8 ? esc(label) : "");
+    const sel = state.wfSeg===key ? " sel" : "";
+    return `<div class="seg clickable${sel}" data-wfseg="${key}" role="button" tabindex="0" aria-pressed="${state.wfSeg===key}" style="width:${width.toFixed(2)}%;background:linear-gradient(180deg, ${col}, ${col}bb)" title="${esc(label)} ${yen(val)}（押すと内訳）">${lbl?`<span class="seg-lbl">${lbl}</span>`:""}</div>`;
+  }).join("");
+  const chips = segs.map(([key, label, val, col])=>
+    `<button class="wf-chip${state.wfSeg===key?" sel":""}" type="button" data-wfseg="${key}" aria-pressed="${state.wfSeg===key}"><span class="dot" style="background:${col}"></span>${esc(label)} ${yen(val)}</button>`).join("");
+  const p = w.reserveParts;
+  return `<div class="bpanel">
+    <div class="bp-head"><span class="bp-title">${y}年${m}月の枠 ${yen(w.frame)}</span><span class="bp-total">固定費引当 <b>${yen(w.reserve)}</b> ／ 食費・日用品 <b>${yen(w.food)}</b> ／ 自由支出 <b>${yen(w.freeSpend)}</b> ／ 残り <b class="${w.remainder<0?"neg":""}">${yen(w.remainder)}</b></span></div>
+    <div class="stack">${segHtml}</div>
+    <div class="wf-chips">${chips}</div>
+    ${wfDetail(y,m,w)}
+    <div class="muted" style="margin-top:8px">固定費引当の内訳：年間項目引当 ${yen(p.annual)}・水道光熱費 ${yen(p.util)}・通信費 ${yen(p.comm)}${p.registered?`・登録固定費 ${yen(p.registered)}`:""}。バーや下の項目を押すと内訳が開きます。</div>
+  </div>`;
+}
+const state = { tab: "home", year: CUR_Y, month: CUR_M, wfSeg: null };
+const TABS = [["home","\u5e74\u30fb\u30db\u30fc\u30e0"],["month","\u6708\u5225"],["annual","\u5e74\u9593\u9805\u76ee"],["import","\u53d6\u308a\u8fbc\u307f"],["budget","\u4e88\u7b97\u30fb\u8a2d\u5b9a"]];
+function renderTabs(){
+  $("#tabs").innerHTML = TABS.map(([k,l])=>`<button data-tab="${k}" class="${state.tab===k?"on":""}">${l}</button>`).join("")
+    + `<span id="cur-ym" class="cur-ym">${state.year}年${state.month}月</span>`;
+  document.querySelectorAll("#tabs button").forEach(b=> b.addEventListener("click", ()=>{ state.tab=b.dataset.tab; renderAll(); }));
+}
+function yearsList(){
+  const ys = [];
+  for(let y=START_Y; y<=CUR_Y; y++) ys.push(y);
+  return ys;
+}
+function yearSelect(){
+  const ys = yearsList();
+  return `<button class="btn sub navbtn" type="button" data-yr="-1"${state.year<=START_Y?" disabled":""}>◀</button><select id="sel-year">${ys.map(y=>`<option value="${y}" ${y===state.year?"selected":""}>${y}\u5e74</option>`).join("")}</select><button class="btn sub navbtn" type="button" data-yr="1"${state.year>=CUR_Y?" disabled":""}>▶</button>`;
+}
+function monthNav(){
+  const i = ymIdx(state.year, state.month);
+  const opts = Array.from({length:12},(_,k)=>{
+    const mm = k+1, ok = inRange(state.year, mm);
+    return `<option value="${mm}" ${state.month===mm?"selected":""}${ok?"":" disabled"}>${mm}月</option>`;
+  }).join("");
+  return `<button class="btn sub navbtn" type="button" data-mo="-1"${i<=START_IDX?" disabled":""}>◀</button><select id="sel-month">${opts}</select><button class="btn sub navbtn" type="button" data-mo="1"${i>=CUR_IDX?" disabled":""}>▶</button>`;
+}
+function bar(pct, over){
+  const p = Math.max(0, Math.min(100, pct));
+  return `<div class="bar"><div class="${over?"over":""}" style="width:${p}%"></div></div>`;
+}
+function shiftMonth(d){
+  const i = ymIdx(state.year, state.month) + d;
+  if(i>=START_IDX && i<=CUR_IDX){ state.year = Math.floor(i/12); state.month = i%12 + 1; }
+  renderAll();
+}
+function renderAll(){
+  clampState();
+  const ci = ymIdx(state.year, state.month);
+  const sp = $("#side-prev"), sn = $("#side-next");
+  if(sp) sp.disabled = ci <= START_IDX;
+  if(sn) sn.disabled = ci >= CUR_IDX;
+  renderTabs();
+  const v = $("#view");
+  if(state.tab==="home") v.innerHTML = viewHome();
+  else if(state.tab==="month") v.innerHTML = viewMonth();
+  else if(state.tab==="annual") v.innerHTML = viewAnnual();
+  else if(state.tab==="import") v.innerHTML = viewImport();
+  else if(state.tab==="budget") v.innerHTML = viewBudget();
+  bindCommon();
+}
+function bindCommon(){
+  const sy = $("#sel-year"); if(sy) sy.addEventListener("change", ()=>{ const y=+sy.value; if(y>=START_Y && y<=CUR_Y) state.year=y; renderAll(); });
+  const sm = $("#sel-month"); if(sm) sm.addEventListener("change", ()=>{ const m=+sm.value; if(inRange(state.year, m)) state.month=m; renderAll(); });
+  document.querySelectorAll("[data-yr]").forEach(b=> b.addEventListener("click", ()=>{ const y = state.year + (+b.dataset.yr); if(y>=START_Y && y<=CUR_Y) state.year=y; renderAll(); }));
+  document.querySelectorAll("[data-mo]").forEach(b=> b.addEventListener("click", ()=> shiftMonth(+b.dataset.mo)));
+  document.querySelectorAll("[data-wfseg]").forEach(el=>{
+    const toggle = ()=>{ state.wfSeg = state.wfSeg===el.dataset.wfseg ? null : el.dataset.wfseg; renderAll(); };
+    el.addEventListener("click", toggle);
+    el.addEventListener("keydown", e=>{ if(e.key==="Enter" || e.key===" "){ e.preventDefault(); toggle(); } });
+  });
+  document.querySelectorAll("[data-txn]").forEach(el=> el.addEventListener("click", ()=> openEdit(+el.dataset.txn)));
+  const b = window["bind_"+state.tab]; if(b) b();
+}
+
+/* ---------- 年・ホーム ---------- */
+const FIXED_CATS = ["水道光熱費","通信費","交通費"];
+function payeeName(name){
+  let s = String(name==null?"":name).trim().replace(/\s+/g, " ");
+  s = s.replace(/^VISA国内利用\s*VS\s*/i, "");
+  s = s.replace(/^VISA国内利用\s*/i, "");
+  if(/povo/i.test(s) || s.includes("ポヴォ")) return "povo";
+  let prev;
+  do{
+    prev = s;
+    s = s.replace(/\s*ご利用料金.*$/, "");
+    s = s.replace(/\s*電気料金決済用.*$/, "");
+    s = s.replace(/\s*料金\s*\d{2}\/\d{2}$/, "");
+    s = s.replace(/\s*\d{1,2}(?:月分|ガツブン)$/, "");
+    s = s.replace(/\s+\d+(?:\.\d+)?$/, "");
+    s = s.trim();
+  }while(s !== prev);
+  return s || String(name==null?"":name);
+}
+function fixedPayeeBreakdown(y, cat){
+  const map = new Map();
+  for(const t of DB.txns){
+    if(!isExp(t) || t.section==="annual" || yr(t)!==String(y) || t.category!==cat) continue;
+    const name = payeeName(t.name);
+    const cur = map.get(name) || { name, count:0, total:0 };
+    cur.count++;
+    cur.total += netAmt(t);
+    map.set(name, cur);
+  }
+  return [...map.values()].sort((a,b)=> b.total-a.total || a.name.localeCompare(b.name, "ja"));
+}
+function fixedPayeeBreakdownHtml(y, cat){
+  const rows = fixedPayeeBreakdown(y, cat);
+  if(!rows.length) return "";
+  return `<div class="m-breakdown"><div class="m-breakdown-title">${y}年の支払先別合計</div>`
+    + rows.map(r=>`<div class="m-breakdown-row"><span class="m-payee">${esc(r.name)} <span class="muted">（${r.count}件）</span></span><span class="m-payee-total">${yen(r.total)}</span></div>`).join("")
+    + `</div>`;
+}
+function meterPanel(title, total, used, paceFrac, paceCaption, breakdownHtml){
+  if(!(total>0)) return `<div class="meter"><div class="m-head"><span class="m-title">${esc(title)}</span></div><p class="muted" style="margin:10px 0 2px">予算が設定されていません（予算・設定タブで入れられます）</p>${breakdownHtml||""}</div>`;
+  const pct = used/total*100;
+  const rem = total - used;
+  const cls = pct>100 ? "over" : (paceFrac!=null && pct > paceFrac*100 ? "ahead" : "");
+  const fillW = Math.min(pct, 100);
+  const pace = (paceFrac!=null && paceFrac>0 && paceFrac<1) ? `<div class="m-pace" style="left:${(paceFrac*100).toFixed(1)}%"></div>` : "";
+  return `<div class="meter">
+    <div class="m-head"><span class="m-title">${esc(title)}</span><span class="m-total">使える総額 <b>${yen(total)}</b></span></div>
+    <div class="m-track"><div class="m-fill ${cls}" style="width:${fillW.toFixed(1)}%"></div>${pace}</div>
+    <div class="m-nums">
+      <div class="n"><div class="k">使った</div><div class="v">${yen(used)}</div></div>
+      <div class="n"><div class="k">消化率</div><div class="v">${pct.toFixed(0)}%</div></div>
+      <div class="n left"><div class="k">あと使える</div><div class="v ${rem<0?"neg":""}">${yen(rem)}</div></div>
+    </div>
+    ${paceCaption?`<div class="m-cap">${esc(paceCaption)}</div>`:""}
+    ${breakdownHtml||""}
+  </div>`;
+}
+function viewHome(){
+  const y = state.year, m = state.month;
+  const w = monthWaterfall(y,m);
+  const isCur = (y===CUR_Y && m===CUR_M);
+  const inc = incomeSum(y,m);
+  /* 支出実績合計カードは月別推移表の支出合計と同じ額（固定費引当＋食費・日用品＋自由支出）。
+     予算分も最終的には必ず支払われる額として含める（2026-12-18 ユーザー決定） */
+  const expTotal = w.reserve + w.food + w.freeSpend;
+  const inv = sumTx(t=> (t.type==="投資"||t.type==="振替") && yr(t)===String(y) && mo(t)===m);
+  const sav = savingsBalance(), savProj = savingsBalanceProjected();
+  const prevIdx = ymIdx(CUR_Y, CUR_M) - 1;
+  const prevLabel = `${Math.floor(prevIdx/12)}年${prevIdx%12+1}月`;
+  let mrows = "";
+  const avgSum = { frame:0, reserve:0, food:0, freeSpend:0, et:0, remainder:0 };
+  let avgCnt = 0, avgFirst = 0, avgLast = 0;
+  for(let mm=1; mm<=12; mm++){
+    const ww = monthWaterfall(y,mm);
+    const cum = savingsThrough(y,mm);
+    const idx = ymIdx(y,mm);
+    const et = ww.reserve + ww.food + ww.freeSpend;
+    if(idx >= START_IDX && idx < CUR_IDX){
+      if(!avgFirst) avgFirst = mm;
+      avgCnt++; avgLast = mm;
+      avgSum.frame += ww.frame; avgSum.reserve += ww.reserve; avgSum.food += ww.food;
+      avgSum.freeSpend += ww.freeSpend; avgSum.et += et; avgSum.remainder += ww.remainder;
+    }
+    if(idx < START_IDX || idx > CUR_IDX){
+      mrows += `<tr class="outrange"><td>${mm}月</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>`;
+    }else{
+      mrows += `<tr class="clickable" data-gomonth="${mm}"><td>${mm}月</td><td>${yen(ww.frame)}</td><td>${yen(ww.reserve)}</td><td>${yen(ww.food)}</td><td>${yen(ww.freeSpend)}</td><td style="font-weight:bold">${yen(et)}</td><td class="${ww.remainder<0?"neg":""}">${yen(ww.remainder)}</td><td>${cum==null?"—":yen(cum)}</td></tr>`;
+    }
+  }
+  if(avgCnt>0){
+    const av = k=> yen(Math.round(avgSum[k]/avgCnt));
+    const range = avgFirst===avgLast ? `${avgFirst}月` : `${avgFirst}〜${avgLast}月`;
+    mrows += `<tr style="background:#eef4ee;border-top:2px solid #9db89d"><td>平均<span class="muted">（${range}）</span></td><td>${av("frame")}</td><td>${av("reserve")}</td><td>${av("food")}</td><td>${av("freeSpend")}</td><td style="font-weight:bold">${av("et")}</td><td class="${avgSum.remainder<0?"neg":""}">${av("remainder")}</td><td>—</td></tr>`;
+  }
+  const fPace = y===CUR_Y ? (CUR_M-1)/12 : null;
+  const fixedMeters = FIXED_CATS.map(c=>{
+    const aM = expSum(y,m,c), aY = expSum(y,null,c), bY = yearBudget(y,c);
+    let cap = `今月の引き落とし（実績）${yen(aM)}`;
+    if(c==="水道光熱費") cap += " ／ 年間累計：" + UTIL_ITEMS.map(it=>`${it} ${yen(expSum(y,null,c,it))}`).join("・");
+    if(fPace!=null) cap += ` ／ 縦線は${CUR_M-1}月末までの経過の目安`;
+    return meterPanel(c, bY, aY, fPace, cap, fixedPayeeBreakdownHtml(y, c));
+  }).join("");
+  return `
+  ${seedMergedCount>0?`<section class="box" style="border-left:6px solid #2e7d46;background:#eef7f0">新しい明細を${seedMergedCount}件取り込みました</section>`:""}
+  <div class="row">${yearSelect()}
+    ${monthNav()}
+    <span class="muted">月の枠 ${yen(frameAmount())} から固定費を引当し、食費・日用品を引いた残りが自由にできる額</span>
+  </div>
+  <section class="box"><h2>${y}年${m}月の収支</h2>
+    ${waterfallPanel(y,m)}
+    <div style="text-align:center;margin-top:14px">
+      <div class="muted">${isCur?"あと自由に使える額":`${y}年${m}月の残り`}</div>
+      <div style="font-size:36px;font-weight:bold;color:${w.remainder<0?"#b3261e":"#2e7d46"}">${yen(w.remainder)}</div>
+      <div class="muted">枠 ${yen(w.frame)} − 固定費引当 ${yen(w.reserve)} − 食費・日用品 ${yen(w.food)} − 自由支出 ${yen(w.freeSpend)}</div>
+    </div>
+  </section>
+  <div class="cards">
+    <div class="card"><div class="lbl">別枠残高（${esc(savingsStart())}から積立）</div><div class="val">${yen(sav)}<small> 確定分（${prevLabel}まで）</small></div><div class="muted">今月の残りを足した見込み ${yen(savProj)}</div></div>
+    <div class="card"><div class="lbl">収入（参考）</div><div class="val">${yen(inc)}</div></div>
+    <div class="card"><div class="lbl">支出実績合計（${m}月）</div><div class="val">${yen(expTotal)}</div><div class="muted">固定費 ${yen(w.reserve)}＋食費・日用品 ${yen(w.food)}＋自由支出 ${yen(w.freeSpend)}</div></div>
+    <div class="card"><div class="lbl">投資・振替（集計外）</div><div class="val">${yen(inv)}</div></div>
+  </div>
+  <section class="box"><h2>月別推移（${y}年）</h2>
+    <div class="tblwrap"><table><tr><th>月</th><th>枠</th><th>固定費引当</th><th>食費・日用品</th><th>自由支出</th><th>支出合計</th><th>残り</th><th>別枠累計</th></tr>${mrows}</table></div>
+    <p class="muted">月の行を押すと月別タブへ移動します。記録は2025年12月からで、それより前と未来の月は選択できません。平均は終わった月だけの平均で、今月の途中の数字は含みません。別枠累計は積立開始月からの残りの累計で、終わった年の年末精算（固定費の予算と実績の差）はその年の12月に反映されます。</p>
+  </section>
+  <section class="box"><h2>固定費（年で見る）</h2>
+    <div class="meters">${fixedMeters}</div>
+    <p class="muted">固定費は引き落としや請求のサイクルが月単位でないため、月の予算では比べず、年間の消化率で見ます。使った分が経過の目安の縦線より進んでいたらバーが黄色に、予算を超えたら赤になります。水道光熱費の年予算は月ごとの予算（前年実績ベース）の合計です。交通費は自由支出側ですが、年間消化の参考として残しています。</p>
+  </section>`;
+}
+window.bind_home = function(){
+  document.querySelectorAll("[data-gomonth]").forEach(el=> el.addEventListener("click", ()=>{ const m=+el.dataset.gomonth; if(inRange(state.year, m)){ state.month=m; state.tab="month"; } renderAll(); }));
+};
+
+/* ---------- 月別 ---------- */
+function badge(t){
+  let b = "";
+  if(t.adv) b += `<span class="badge b-adv">立て替え</span>`;
+  if(isRegisteredFixed(t)) b += `<span class="badge b-fixed">固定費</span>`;
+  if(t.type==="振替") b += `<span class="badge b-tr">振替</span>`;
+  if(t.type==="投資") b += `<span class="badge b-inv">投資</span>`;
+  return b;
+}
+function txnRow(t){
+  const sign = t.type==="収入" ? "+" : "−";
+  return `<tr class="clickable${t.adv?" adv-parent":""}" data-txn="${t.id}"><td>${esc(t.date.slice(5))}</td><td>${esc(t.name)}${badge(t)}</td><td>${catDot(t.category)}${esc(t.category)}</td><td>${esc(t.source)}</td><td>${sign}${yen(t.amount)}</td></tr>`;
+}
+function advChildRow(t){
+  return `<tr class="adv-child clickable" data-txn="${t.id}"><td></td><td class="who">└ 立て替え（${esc(t.adv.payee||"")}）${t.adv.reason?`<span class="muted"> ${esc(t.adv.reason)}</span>`:""}</td><td>立て替え</td><td></td><td class="adv-amt">＋${yen(advAmt(t))}</td></tr>`;
+}
+function viewMonth(){
+  const y = state.year, m = state.month;
+  const inc = incomeSum(y,m);
+  const cardAll = sumTx(t=> t.type==="支出" && t.source==="楽天カード" && yr(t)===String(y) && mo(t)===m);
+  const cardAdv = advSum(t=> t.type==="支出" && t.adv && t.source==="楽天カード" && yr(t)===String(y) && mo(t)===m);
+  const list = DB.txns.filter(t=> yr(t)===String(y) && mo(t)===m).sort((a,b)=> a.date<b.date?-1:1);
+  return `
+  <div class="row">${yearSelect()}
+    ${monthNav()}
+  </div>
+  <section class="box"><h2>${y}年${m}月の収支</h2>
+    ${waterfallPanel(y,m)}
+    <p class="muted" style="margin-top:10px">収入 ${yen(inc)}（参考）／カード利用合計 ${yen(cardAll-cardAdv)}${cardAdv>0?`（立替分 ${yen(cardAdv)}を除く）`:""}</p>
+  </section>
+  <section class="box"><h2>明細（押すと編集）</h2>
+    <table><tr><th>日付</th><th>内容</th><th>カテゴリ</th><th>出所</th><th>金額</th></tr>
+    ${list.map(t=> txnRow(t) + (t.adv? advChildRow(t):"")).join("")}</table>
+  </section>`;
+}
+
+/* ---------- 年間項目 ---------- */
+function viewAnnual(){
+  const y = state.year;
+  const items = [...new Set(DB.txns.filter(t=>t.section==="annual").map(t=>t.item))];
+  let rows = "";
+  for(const it of items){
+    const bud = annualItemBudget(it), act = annualExpSum(y, it), fc = forecastAnnualItem(y, it);
+    if(bud===0 && act===0) continue;
+    rows += `<tr class="clickable" data-item="${esc(it)}"><td>${esc(it)}</td><td>${yen(bud)}</td><td>${yen(act)}</td><td class="${bud-act<0?"neg":""}">${yen(bud-act)}</td><td>${yen(Math.round(act/12))}</td><td class="${fc>bud&&bud>0?"neg":""}">${yen(fc)}</td></tr>`;
+  }
+  const hist = state.annualItem ? DB.txns.filter(t=> t.section==="annual" && t.item===state.annualItem).sort((a,b)=> a.date<b.date?1:-1) : [];
+  return `
+  <div class="row">${yearSelect()}<span class="muted">月次収支に入れない年単位の項目</span></div>
+  <section class="box"><h2>年間項目（${y}年）</h2>
+    <table><tr><th>項目</th><th>年額予算</th><th>実績</th><th>残り</th><th>月換算</th><th>年間予想</th></tr>${rows}</table>
+    <p class="muted">項目を押すと全期間の支払い履歴を表示します。年間予想は「実績＋残り期間の前年実績」。</p>
+  </section>
+  ${state.annualItem?`<section class="box"><h2>${esc(state.annualItem)} の履歴</h2>
+    <table><tr><th>日付</th><th>内容</th><th>カテゴリ</th><th>出所</th><th>金額</th></tr>
+    ${hist.map(txnRow).join("")}</table></section>`:""}`;
+}
+window.bind_annual = function(){
+  document.querySelectorAll("[data-item]").forEach(el=> el.addEventListener("click", ()=>{ state.annualItem = el.dataset.item; renderAll(); }));
+};
+
+/* ---------- 取り込み ---------- */
+const ANNUAL_ITEM_CAT = {"固定資産税":"税金","軽自動車税":"税金","バイク保険":"保険","県民共済":"保険","Amazonプライム":"年会費"};
+function shopCandidates(){
+  const cnt = {}, last = {};
+  for(const t of DB.txns){ if(t.manual && t.type==="支出"){ cnt[t.name]=(cnt[t.name]||0)+1; if(!last[t.name]||t.date>last[t.name]) last[t.name]=t.date; } }
+  return Object.keys(cnt).sort((a,b)=> cnt[b]-cnt[a] || (last[b]<last[a]?-1:1)).map(n=>({name:n, count:cnt[n]}));
+}
+function viewImport(){
+  const cands = shopCandidates();
+  const sample = "2026-08-05\t楽天カード\t支出\t食費・日用品\t食費・日用品\tスーパー○○店\t1,240\t\t\n2026-06-13\t楽天カード\t支出\t水道光熱費\t水道代\t○○市上下水道局\t2,480\t\t（重複の例：取り込まれません）";
+  return `
+  <section class="box"><h2>手入力で1件追加（現金など）</h2>
+    <div class="row">
+      <input type="date" id="man-date" value="${TODAY}">
+      <select id="man-type"><option value="支出">支出</option><option value="収入">収入</option></select>
+      <input type="text" id="man-name" placeholder="店名" style="width:200px">
+      <button class="btn sub" id="man-pick" type="button">店を選ぶ</button>
+      <select id="man-cat">
+        <optgroup label="月次カテゴリ">${MONTH_CATS.map(c=>`<option>${esc(c)}</option>`).join("")}</optgroup>
+        <optgroup label="年間項目">${Object.keys(ANNUAL_ITEM_CAT).map(i=>`<option value="annual:${esc(i)}">${esc(i)}</option>`).join("")}</optgroup>
+      </select>
+      <input type="number" id="man-amount" placeholder="金額" min="1" style="width:120px">
+      <input type="text" id="man-note" placeholder="備考（任意）" style="width:160px">
+      <button class="btn" id="man-add">追加する</button>
+    </div>
+    <div id="man-chips" style="display:none">
+      <div class="muted">今までの手入力から候補を作っています（登録頻度の高い順）。押すと店名が入ります。</div>
+      <div class="chips">${cands.map(c=>`<button class="chip" data-shop="${esc(c.name)}">${esc(c.name)}<span class="cnt">${c.count}件</span></button>`).join("") || '<span class="muted">まだ候補がありません</span>'}</div>
+    </div>
+    <p class="muted">追加した店は次回から候補に自動で入ります。</p>
+  </section>
+  <section class="box"><h2>整形済みTSVを取り込む</h2>
+    <p class="muted">LLM整形プロンプトのTSV（日付／出所／収支／カテゴリ／項目／摘要／金額／残高／備考）を貼ってください。既存の明細と一致する行は取り込まないので、立て替えの設定は保持されます（再取り込みで二重計上されません）。</p>
+    <textarea id="tsv-in">${esc(sample)}</textarea>
+    <div class="row" style="margin-top:8px"><button class="btn sub" id="tsv-preview">プレビュー</button><span id="tsv-msg" class="muted"></span></div>
+    <div id="tsv-prev"></div>
+  </section>`;
+}
+let tsvParsed = null;
+window.bind_import = function(){
+  const manType = $("#man-type");
+  if(manType) manType.addEventListener("change", ()=>{
+    const incMode = manType.value==="収入";
+    $("#man-cat").innerHTML = incMode
+      ? ["給与・賞与","配当・利子・その他"].map(c=>`<option>${esc(c)}</option>`).join("")
+      : `<optgroup label="月次カテゴリ">${MONTH_CATS.map(c=>`<option>${esc(c)}</option>`).join("")}</optgroup><optgroup label="年間項目">${Object.keys(ANNUAL_ITEM_CAT).map(i=>`<option value="annual:${esc(i)}">${esc(i)}</option>`).join("")}</optgroup>`;
+    $("#man-name").placeholder = incMode ? "内容" : "店名";
+    $("#man-pick").style.display = incMode ? "none" : "";
+    if(incMode) $("#man-chips").style.display = "none";
+  });
+  $("#man-pick").addEventListener("click", ()=>{
+    const el = $("#man-chips");
+    el.style.display = el.style.display==="none" ? "block" : "none";
+  });
+  document.querySelectorAll("[data-shop]").forEach(ch=> ch.addEventListener("click", ()=>{ $("#man-name").value = ch.dataset.shop; }));
+  $("#man-add").addEventListener("click", ()=>{
+    const name = $("#man-name").value.trim(), amt = +$("#man-amount").value;
+    const manTypeVal = $("#man-type") ? $("#man-type").value : "支出";
+    if(!name || !(amt>0)){ alert((manTypeVal==="収入"?"内容":"店名")+"と金額を入れてください"); return; }
+    const cv = $("#man-cat").value;
+    let section="monthly", category=cv, item=cv;
+    if(cv.startsWith("annual:")){ item = cv.slice(7); category = ANNUAL_ITEM_CAT[item]; section="annual"; }
+    const nid = DB.txns.reduce((a,t)=>Math.max(a,t.id),0)+1;
+    DB.txns.push({ id:nid, date: $("#man-date").value||TODAY, source:"現金", type: manTypeVal, section, category, item, name, amount: amt, note: $("#man-note").value||"", manual:true });
+    saveDB(); state.tab="month"; state.year=+($("#man-date").value||TODAY).slice(0,4); state.month=+($("#man-date").value||TODAY).slice(5,7); renderAll();
+  });
+  $("#tsv-preview").addEventListener("click", ()=>{
+    const lines = $("#tsv-in").value.split(/\n/).map(s=>s.trim()).filter(Boolean);
+    const key = txnKey;
+    const bag = {};
+    for(const t of DB.txns){ const k=key(t); bag[k]=(bag[k]||0)+1; }
+    const adds = []; let skip = 0, bad = 0;
+    for(const ln of lines){
+      const c = ln.split("\t");
+      if(c.length < 7){ bad++; continue; }
+      const amt = parseInt(String(c[6]).replace(/[^0-9]/g,""), 10);
+      if(!c[0] || isNaN(amt)){ bad++; continue; }
+      let cat = c[3]||"その他・未分類";
+      let item = c[4]||cat;
+      if(cat==="ふるさと納税" || item==="ふるさと納税"){ cat = "その他・未分類"; item = "ふるさと納税"; }
+      if(cat==="通信費" && /IIJ/.test(c[5]||"")){ cat = "その他・未分類"; item = "IIJ"; }
+      const isAnnual = Object.values(ANNUAL_ITEM_CAT).includes(cat) || Object.keys(ANNUAL_ITEM_CAT).includes(item);
+      const t = { date: c[0].replace(/\//g,"-"), source: c[1]||"", type: c[2]||"支出", section: isAnnual?"annual":"monthly", category: cat, item: item, name: c[5]||"", amount: amt, note: c[8]||"" };
+      const k = key(t);
+      if(bag[k]>0){ bag[k]--; skip++; } else adds.push(t);
+    }
+    tsvParsed = adds;
+    $("#tsv-msg").textContent = `追加 ${adds.length}件 ／ 重複スキップ ${skip}件 ／ 読めなかった行 ${bad}件`;
+    $("#tsv-prev").innerHTML = (adds.length? `<table><tr><th>日付</th><th>内容</th><th>カテゴリ</th><th>出所</th><th>金額</th></tr>${adds.map(t=>`<tr><td>${esc(t.date)}</td><td>${esc(t.name)}</td><td>${catDot(t.category)}${esc(t.category)}</td><td>${esc(t.source)}</td><td>${yen(t.amount)}</td></tr>`).join("")}</table><div class="row" style="margin-top:8px"><button class="btn" id="tsv-confirm">この内容で取り込む</button></div>` : "");
+    const cf = $("#tsv-confirm");
+    if(cf) cf.addEventListener("click", ()=>{
+      let nid = DB.txns.reduce((a,t)=>Math.max(a,t.id),0)+1;
+      for(const t of tsvParsed){ t.id = nid++; DB.txns.push(t); }
+      tsvParsed = null; saveDB(); renderAll();
+    });
+  });
+};
+
+/* ---------- 予算・設定 ---------- */
+function viewBudget(){
+  const y = state.year;
+  const utilGrid = UTIL_ITEMS.map(it=>{
+    const vals = Array.from({length:12},(_,i)=> utilMonthBudget(y,it,i+1));
+    return `<h3 style="font-size:14px;margin:14px 0 4px">${esc(it)}（${y}年・月ごと予算）</h3>
+    <div class="grid12">${vals.map((v,i)=>`<div><label>${i+1}月</label><input type="number" data-util="${esc(it)}" data-m="${i+1}" value="${Math.round(v)}"></div>`).join("")}</div>`;
+  }).join("");
+  const aItems = Object.keys(DB.budgets.annualItems||{});
+  return `
+  <div class="row">${yearSelect()}<span class="muted">予算の設定（変更すると即保存）</span></div>
+  <section class="box"><h2>月の枠と別枠積立</h2>
+    <p class="muted">月の枠から固定費（年間項目の月割＋水道光熱費＋通信費＋登録固定費）を引当し、食費・日用品を引いた残りが自由にできる額です。月ごとにリセットし、残りは別枠残高に積み上がります。年末には固定費の予算と実績の差を精算して別枠に反映します。</p>
+    <table>
+      <tr><td>月の枠</td><td><input type="number" id="bud-frame" value="${frameAmount()}" style="width:130px"> 円</td></tr>
+      <tr><td>別枠積立の開始年月</td><td><input type="text" id="bud-savings-start" value="${esc(savingsStart())}" placeholder="2026-01" style="width:110px"> <span class="muted">YYYY-MM 形式</span></td></tr>
+    </table>
+  </section>
+  <section class="box"><h2>通信費（予算の根拠）</h2>
+    <p class="muted">現在の毎月の請求額×12か月を根拠にしています。内訳の月額が毎月の固定費引当の根拠になり、2か月分まとめて請求されたものは前月と今月に半分ずつ割り当てます。通信費の年額予算は月額合計×12か月で自動計算します。請求額が変わったら、支払先ごとの月額を直してください。</p>
+    <table><tr><th>支払先</th><th>月額</th><th>年額</th><th></th></tr>
+    ${commItems().map((it,i)=>`<tr><td><input type="text" data-comm-name="${i}" value="${esc(it.name)}" style="width:100%"></td><td><input type="number" data-comm-amount="${i}" value="${Math.round(+it.amount||0)}" style="width:110px"></td><td>${yen((+it.amount||0)*12)}</td><td><button class="btn sub" type="button" data-comm-del="${i}">削除</button></td></tr>`).join("") || '<tr><td colspan="4" class="muted">内訳がありません。</td></tr>'}
+    <tr><td><input type="text" id="comm-new-name" placeholder="支払先" style="width:100%"></td><td><input type="number" id="comm-new-amount" placeholder="月額" style="width:110px"></td><td class="muted">追加後に自動計算</td><td><button class="btn" type="button" id="comm-add">追加</button></td></tr>
+    <tr class="subtotal"><td>合計（通信費年額予算）</td><td>${yen(commMonthlyTotal())}／月</td><td>${yen(commAnnualBudget())}</td><td></td></tr>
+    </table>
+    <p class="muted">通信費年額予算 ${yen(commAnnualBudget())}（月割り ${yen(commMonthlyTotal())}）を引当の根拠に使用します。</p>
+  </section>
+  <section class="box"><h2>水道光熱費（月ごと予算）</h2>
+    <p class="muted">初期値は前年の同月実績。前年の実績がない月は前年の月平均で仮置きしています。値上げ等に合わせて手で直せます。ここで決めた月予算が、その月の固定費引当に入ります。</p>
+    ${utilGrid}
+    <div class="row" style="margin-top:10px"><button class="btn sub" id="util-refill">${y}年の光熱費予算を前年実績で入れ直す</button></div>
+  </section>
+  <section class="box"><h2>年間項目の年額予算</h2>
+    <p class="muted">合計 ${yen(annualItemsBudgetTotal())} を12で割った ${yen(Math.round(annualItemsBudgetTotal()/12))} が毎月の年間項目引当になります。</p>
+    <table><tr><th>項目</th><th>年額予算</th></tr>
+    ${aItems.map(i=>`<tr><td>${esc(i)}</td><td><input type="number" data-bud-item="${esc(i)}" value="${Math.round(annualItemBudget(i))}" style="width:130px"></td></tr>`).join("")}
+    </table>
+  </section>
+  <section class="box"><h2>固定費項目（月額）</h2>
+    <p class="muted">登録した名前または別名と一致する明細は食費・自由支出から外れて固定費扱いになり、月額が毎月引当に加わります。同じ出費でも明細名が変わった場合は、別名として追加してください。過去の月にも遡って反映されます。実績との差は年末に別枠で精算します。明細の編集画面の「固定費として設定」からも登録できます。</p>
+    <table><tr><th>名前（明細の内容と完全一致）</th><th>月額</th><th></th></tr>
+    ${fixedItems().map((it,i)=>`<tr><td><input type="text" data-fixed-name="${i}" value="${esc(it.name)}" style="width:100%"></td><td><input type="number" data-fixed-amount="${i}" value="${Math.round(+it.amount||0)}" style="width:110px"></td><td><button class="btn sub" type="button" data-fixed-del="${i}">削除</button></td></tr>
+    <tr><td colspan="3"><div class="muted">別名（同じ出費の別の明細名）</div>
+      ${fixedAliases(it).map((alias,j)=>`<div style="display:flex;gap:8px;align-items:center;margin:4px 0"><span>${esc(alias)}</span><button class="btn sub" type="button" data-fixed-alias-del="${i}:${j}">別名を削除</button></div>`).join("") || '<div class="muted">別名はまだありません。</div>'}
+      <div style="display:flex;gap:8px;margin-top:6px"><input type="text" data-fixed-alias-new="${i}" placeholder="別名を追加" style="flex:1"><button class="btn sub" type="button" data-fixed-alias-add="${i}">別名を追加</button></div>
+    </td></tr>`).join("") || '<tr><td colspan="3" class="muted">まだ登録がありません。</td></tr>'}
+    <tr><td><input type="text" id="fixed-new-name" placeholder="名前" style="width:100%"></td><td><input type="number" id="fixed-new-amount" placeholder="月額" style="width:110px"></td><td><button class="btn" type="button" id="fixed-add">追加</button></td></tr>
+    </table>
+    <p class="muted">登録固定費の合計 ${yen(registeredFixedMonthlyTotal())}／月が固定費引当に加わります。</p>
+  </section>
+  <section class="box"><h2>GitHubとの同期</h2>
+    <p class="muted">家計簿データはGitHubの非公開リポジトリ（mbrbjjkb-jpg/kakeibo）に保存され、PCとスマホで同じデータを使えます。編集すると自動でGitHubへ保存され、開いたときはGitHubから最新を読み込みます。</p>
+    <p id="gh-status-settings">${esc(ghStatusText())}</p>
+    <div class="row"><label>アクセストークン <input type="password" id="gh-token" placeholder="github_pat_..." style="width:280px" autocomplete="off"></label>
+    <button class="btn" type="button" id="gh-token-save">トークンを保存して接続</button>
+    <button class="btn sub" type="button" id="gh-token-clear">接続を解除</button></div>
+    <p class="muted">トークンはこの端末のブラウザ内にだけ保存され、家計簿データやGitHubには入りません。端末ごとに一度入れてください。</p>
+    <div class="row">
+      <button class="btn" type="button" id="gh-upload">この端末のデータをGitHubへアップロード</button>
+      <button class="btn sub" type="button" id="gh-download">GitHubから読み直す</button>
+    </div>
+    <p class="muted">初めて使うときは、編集済みデータのある端末で「この端末のデータをGitHubへアップロード」を押してください。他の端末ではトークンを入れるだけで、開いたときにGitHubのデータが表示されます。</p>
+  </section>
+  <section class="box"><h2>データ</h2>
+    <p class="muted">データはこの端末内にも保存されます。GitHubに接続している場合は、編集のたびにGitHubへも保存されます。</p>
+    <button class="btn danger" id="btn-reset">編集・追加した内容を消して最初の仮データに戻す</button>
+  </section>`;
+}
+window.bind_budget = function(){
+  const bf = $("#bud-frame");
+  if(bf) bf.addEventListener("change", ()=>{ const v = +bf.value; if(v>0){ DB.budgets.frame = v; saveDB(); } renderAll(); });
+  const bs = $("#bud-savings-start");
+  if(bs) bs.addEventListener("change", ()=>{ const v = bs.value.trim(); if(/^\d{4}-(0[1-9]|1[0-2])$/.test(v)){ DB.budgets.savingsStart = v; saveDB(); } renderAll(); });
+  document.querySelectorAll("[data-comm-name]").forEach(inp=> inp.addEventListener("change", ()=>{
+    const items = ensureCommItems();
+    const v = inp.value.trim();
+    if(v) items[+inp.dataset.commName].name = v;
+    saveDB(); renderAll();
+  }));
+  document.querySelectorAll("[data-comm-amount]").forEach(inp=> inp.addEventListener("change", ()=>{
+    const items = ensureCommItems();
+    const v = +inp.value;
+    if(v>=0){ items[+inp.dataset.commAmount].amount = v; syncCommAnnualBudget(); saveDB(); }
+    renderAll();
+  }));
+  document.querySelectorAll("[data-comm-del]").forEach(btn=> btn.addEventListener("click", ()=>{
+    const items = ensureCommItems();
+    items.splice(+btn.dataset.commDel, 1);
+    syncCommAnnualBudget(); saveDB(); renderAll();
+  }));
+  const ca = $("#comm-add");
+  if(ca) ca.addEventListener("click", ()=>{
+    const name = $("#comm-new-name").value.trim();
+    const amountRaw = $("#comm-new-amount").value;
+    const amount = +amountRaw;
+    if(!name || amountRaw==="" || !(amount>=0)){ alert("支払先と月額を入れてください"); return; }
+    ensureCommItems().push({ name, amount });
+    syncCommAnnualBudget(); saveDB(); renderAll();
+  });
+  document.querySelectorAll("[data-bud-item]").forEach(inp=> inp.addEventListener("change", ()=>{
+    DB.budgets.annualItems[inp.dataset.budItem] = +inp.value||0; saveDB(); renderAll();
+  }));
+  document.querySelectorAll("[data-util]").forEach(inp=> inp.addEventListener("change", ()=>{
+    const y = String(state.year), it = inp.dataset.util;
+    DB.budgets.utilMonthly = DB.budgets.utilMonthly||{};
+    if(!DB.budgets.utilMonthly[y] || !DB.budgets.utilMonthly[y][it]){
+      DB.budgets.utilMonthly[y] = DB.budgets.utilMonthly[y]||{};
+      DB.budgets.utilMonthly[y][it] = Array.from({length:12},(_,i)=> Math.round(utilMonthBudget(state.year, it, i+1)));
+    }
+    DB.budgets.utilMonthly[y][it][+inp.dataset.m-1] = +inp.value||0;
+    saveDB(); renderAll();
+  }));
+  const rf = $("#util-refill");
+  if(rf) rf.addEventListener("click", ()=>{
+    const y = String(state.year);
+    if(DB.budgets.utilMonthly) delete DB.budgets.utilMonthly[y];
+    DB.budgets.utilMonthly = DB.budgets.utilMonthly||{};
+    DB.budgets.utilMonthly[y] = {};
+    for(const it of UTIL_ITEMS){
+      DB.budgets.utilMonthly[y][it] = Array.from({length:12},(_,i)=>{
+        const prev = expSum(state.year-1, i+1, "水道光熱費", it);
+        if(prev>0) return prev;
+        const py = expSum(state.year-1, null, "水道光熱費", it);
+        return py>0 ? Math.round(py/12) : 0;
+      });
+    }
+    saveDB(); renderAll();
+  });
+  document.querySelectorAll("[data-fixed-name]").forEach(inp=> inp.addEventListener("change", ()=>{
+    const i = +inp.dataset.fixedName, v = inp.value.trim();
+    if(v && v!==DB.fixedItems[i].name && fixedNameTaken(v, i)) alert("同じ名前または別名の固定費項目が既にあります");
+    else if(v){ DB.fixedItems[i].name = v; saveDB(); }
+    renderAll();
+  }));
+  document.querySelectorAll("[data-fixed-amount]").forEach(inp=> inp.addEventListener("change", ()=>{
+    const v = +inp.value;
+    if(v>=0){ DB.fixedItems[+inp.dataset.fixedAmount].amount = v; saveDB(); }
+    renderAll();
+  }));
+  document.querySelectorAll("[data-fixed-del]").forEach(btn=> btn.addEventListener("click", ()=>{
+    DB.fixedItems.splice(+btn.dataset.fixedDel, 1); saveDB(); renderAll();
+  }));
+  document.querySelectorAll("[data-fixed-alias-del]").forEach(btn=> btn.addEventListener("click", ()=>{
+    const [i,j] = btn.dataset.fixedAliasDel.split(":").map(Number);
+    const it = DB.fixedItems[i];
+    if(it && Array.isArray(it.aliases)){ it.aliases.splice(j,1); saveDB(); }
+    renderAll();
+  }));
+  document.querySelectorAll("[data-fixed-alias-add]").forEach(btn=> btn.addEventListener("click", ()=>{
+    const i = +btn.dataset.fixedAliasAdd;
+    const inp = document.querySelector(`[data-fixed-alias-new="${i}"]`);
+    const alias = inp ? inp.value.trim() : "";
+    if(!alias){ alert("別名を入れてください"); return; }
+    if(fixedNameTaken(alias)){ alert("同じ名前または別名の固定費項目が既にあります"); return; }
+    const it = DB.fixedItems[i];
+    if(!it) return;
+    if(!Array.isArray(it.aliases)) it.aliases = [];
+    it.aliases.push(alias); saveDB(); renderAll();
+  }));
+  const fa = $("#fixed-add");
+  if(fa) fa.addEventListener("click", ()=>{
+    const name = $("#fixed-new-name").value.trim();
+    const amount = +$("#fixed-new-amount").value;
+    if(!name || !(amount>0)){ alert("名前と月額を入れてください"); return; }
+    if(fixedNameTaken(name)){ alert("同じ名前または別名の固定費項目が既にあります"); return; }
+    if(!Array.isArray(DB.fixedItems)) DB.fixedItems = [];
+    DB.fixedItems.push({ name, amount, aliases: [] }); saveDB(); renderAll();
+  });
+  const gts = $("#gh-token-save");
+  if(gts) gts.addEventListener("click", async ()=>{
+    const v = $("#gh-token").value.trim();
+    if(!v){ alert("アクセストークンを入れてください"); return; }
+    try{ localStorage.setItem(GH_TOKEN_KEY, v); }catch(e){}
+    $("#gh-token").value = "";
+    /* 初回接続で編集済みデータを消さないよう、読み込むかどうかを確認する */
+    if(confirm("GitHubのデータを読み込んで、この端末に表示しますか？\nこの端末の編集は置き換わります。編集済みデータをGitHubへ送りたい場合はキャンセルして、「この端末のデータをGitHubへアップロード」を押してください。")){
+      await ghPull();
+    }else{
+      try{ localStorage.setItem(GH_DIRTY_KEY, "1"); }catch(e){}
+      ghState = "ok";
+      ghMessage = "";
+      renderGhStatus();
+    }
+    renderAll();
+    renderGhStatus();
+  });
+  const gtc = $("#gh-token-clear");
+  if(gtc) gtc.addEventListener("click", ()=>{
+    if(!confirm("GitHubとの接続を解除しますか？（データはこの端末内に残ります）")) return;
+    try{
+      localStorage.removeItem(GH_TOKEN_KEY);
+      localStorage.removeItem(GH_SHA_KEY);
+      localStorage.removeItem(GH_DIRTY_KEY);
+      localStorage.removeItem(GH_SYNCED_KEY);
+    }catch(e){}
+    ghState = "off";
+    ghMessage = "";
+    renderAll();
+    renderGhStatus();
+  });
+  const gu = $("#gh-upload");
+  if(gu) gu.addEventListener("click", ()=>{ ghUploadLocal(); });
+  const gd = $("#gh-download");
+  if(gd) gd.addEventListener("click", ()=>{ ghDownloadRemote(); });
+  $("#btn-reset").addEventListener("click", ()=>{ if(confirm("編集・追加した内容を消して、最初の仮データに戻しますか？（GitHubに接続中の場合、次の保存でGitHub上のデータも置き換わります）")){ localStorage.removeItem(LS_KEY); ghSuppressPush = true; loadDB(); ghSuppressPush = false; saveDB(); renderAll(); } });
+};
+
+/* ---------- 明細の編集 ---------- */
+function openEdit(id){
+  const t = DB.txns.find(x=>x.id===id);
+  if(!t) return;
+  const allCats = [...MONTH_CATS, "税金","保険","年会費","立て替え","給与・賞与","配当・利子・その他","カード支払い","投資・積立"];
+  const fixedRegistration = t.type==="支出" ? findFixedRegistration(t.name) : null;
+  const fixedReg = fixedRegistration && !fixedRegistration.viaAlias ? fixedRegistration.item : null;
+  const fixedAliasReg = fixedRegistration && fixedRegistration.viaAlias ? fixedRegistration.item : null;
+  const fixedButton = fixedAliasReg
+    ? `<button class="btn sub" type="button" id="ed-fixed-alias-remove">別名を解除</button>`
+    : `<button class="btn sub" type="button" id="ed-fixed-btn">${fixedReg?"固定費の登録を解除":"固定費として設定"}</button>`;
+  const fixedNote = fixedReg
+    ? `<p class="muted">この明細の名前は固定費項目に登録済みです（月額 ${yen(+fixedReg.amount||0)}）。同じ名前の明細は固定費扱いになります。</p>`
+    : fixedAliasReg
+      ? `<p class="muted">この明細の名前は固定費項目「${esc(fixedAliasReg.name)}」の別名として登録済みです（月額 ${yen(+fixedAliasReg.amount||0)}）。同じ名前の明細は固定費扱いになります。</p>`
+      : `<p class="muted">「固定費として設定」を押すと、この明細の名前と金額で固定費項目に登録され、同じ名前の明細が固定費扱いになります。同じ出費で名前だけ違う場合は、既存項目の別名として追加できます。</p>`;
+  const fixedAliasAddUI = (!fixedRegistration && fixedItems().length)
+    ? `<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><select id="ed-fixed-alias-target">${fixedItems().map((it,i)=>`<option value="${i}">${esc(it.name)}</option>`).join("")}</select><button class="btn sub" type="button" id="ed-fixed-alias-add">既存項目の別名として追加</button></div>`
+    : "";
+  $("#modal").innerHTML = `
+    <h3>明細の編集</h3>
+    <div class="muted">${esc(t.type)} ／ ${esc(t.source)}</div>
+    <label>日付</label><input type="date" id="ed-date" value="${esc(t.date)}">
+    <label>内容</label><input type="text" id="ed-name" value="${esc(t.name)}">
+    <label>金額</label><input type="number" id="ed-amount" value="${t.amount}">
+    <label>カテゴリ</label><select id="ed-cat">${allCats.map(c=>`<option ${c===t.category?"selected":""}>${esc(c)}</option>`).join("")}</select>
+    <label>項目</label><input type="text" id="ed-item" value="${esc(t.item||"")}">
+    <label>備考</label><input type="text" id="ed-note" value="${esc(t.note||"")}">
+    ${t.type==="支出"?`
+    <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sub" type="button" id="ed-adv-btn">立て替え</button>${fixedButton}</div>
+    ${fixedNote}
+    ${fixedAliasAddUI}
+    <div id="ed-adv-fields" style="display:${t.adv?"block":"none"}">
+      <label>立替分の金額（相手からもらった分）</label><input type="number" id="ed-adv-amount" value="${t.adv?advAmt(t):""}" min="0">
+      <label>相手</label><input type="text" id="ed-payee" value="${esc(t.adv?t.adv.payee||"":"")}">
+      <label>理由</label><input type="text" id="ed-reason" value="${esc(t.adv?t.adv.reason||"":"")}">
+      <p class="muted">立て替えた相手からもらった分を入れると、その分は相殺されて支出にも収入にも計上されません（明細ではこの買い物のすぐ下に「立て替え」の子行がプラス表示されます）。金額を空欄（または0）にして保存すると取り消します。元の金額そのものは変わりません。</p>
+    </div>`:""}
+    <div class="row" style="margin-top:16px">
+      <button class="btn" id="ed-save">保存</button>
+      <button class="btn sub" id="ed-close">閉じる</button>
+      <button class="btn danger" id="ed-del">削除</button>
+    </div>`;
+  $("#modal-bg").style.display = "block";
+  const advBtn = $("#ed-adv-btn");
+  if(advBtn) advBtn.addEventListener("click", ()=>{ const f=$("#ed-adv-fields"); const open=f.style.display==="none"; f.style.display=open?"block":"none"; if(open){ const a=$("#ed-adv-amount"); if(a && !a.value) a.value=$("#ed-amount").value||t.amount; } });
+  const fixedBtn = $("#ed-fixed-btn");
+  if(fixedBtn) fixedBtn.addEventListener("click", ()=>{
+    if(!Array.isArray(DB.fixedItems)) DB.fixedItems = [];
+    const idx = DB.fixedItems.findIndex(it=>it.name===t.name);
+    if(idx>=0) DB.fixedItems.splice(idx,1);
+    else if(fixedNameTaken(t.name)) alert("同じ名前または別名の固定費項目が既にあります");
+    else DB.fixedItems.push({ name: t.name, amount: t.amount, aliases: [] });
+    saveDB(); renderAll(); openEdit(t.id);
+  });
+  const fixedAliasRemoveBtn = $("#ed-fixed-alias-remove");
+  if(fixedAliasRemoveBtn) fixedAliasRemoveBtn.addEventListener("click", ()=>{
+    const reg = findFixedRegistration(t.name);
+    if(reg && reg.viaAlias && Array.isArray(reg.item.aliases)){
+      reg.item.aliases = reg.item.aliases.filter(alias=>alias!==t.name);
+      saveDB();
+    }
+    renderAll(); openEdit(t.id);
+  });
+  const fixedAliasAddBtn = $("#ed-fixed-alias-add");
+  if(fixedAliasAddBtn) fixedAliasAddBtn.addEventListener("click", ()=>{
+    const sel = $("#ed-fixed-alias-target");
+    const it = sel ? DB.fixedItems[+sel.value] : null;
+    if(!it) return;
+    if(fixedNameTaken(t.name)){ alert("同じ名前または別名の固定費項目が既にあります"); return; }
+    if(!Array.isArray(it.aliases)) it.aliases = [];
+    it.aliases.push(t.name);
+    saveDB(); renderAll(); openEdit(t.id);
+  });
+  $("#ed-close").addEventListener("click", closeEdit);
+  $("#ed-save").addEventListener("click", ()=>{
+    t.date = $("#ed-date").value||t.date;
+    t.name = $("#ed-name").value;
+    t.amount = Math.max(0, +$("#ed-amount").value||0);
+    t.category = $("#ed-cat").value;
+    t.item = $("#ed-item").value;
+    t.note = $("#ed-note").value;
+    if(t.type==="支出"){
+      const av = +$("#ed-adv-amount").value||0;
+      if(av>0){
+        if(av > t.amount){ alert("立替分が買い物の金額を超えています"); return; }
+        t.adv = { amount: av, payee: $("#ed-payee").value, reason: $("#ed-reason").value };
+      } else delete t.adv;
+    }
+    saveDB(); closeEdit(); renderAll();
+  });
+  $("#ed-del").addEventListener("click", ()=>{
+    if(!confirm("この明細を削除しますか？")) return;
+    DB.txns = DB.txns.filter(x=>x.id!==t.id);
+    saveDB(); closeEdit(); renderAll();
+  });
+}
+function closeEdit(){ $("#modal-bg").style.display = "none"; }
+$("#modal-bg").addEventListener("click", e=>{ if(e.target.id==="modal-bg") closeEdit(); });
+$("#side-prev").addEventListener("click", ()=> shiftMonth(-1));
+$("#side-next").addEventListener("click", ()=> shiftMonth(1));
+
+renderAll();
+ghInit();
+</script>
+</body>
+</html>
