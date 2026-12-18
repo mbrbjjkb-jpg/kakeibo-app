@@ -1170,7 +1170,7 @@ function viewImport(){
   return `
   <section class="box"><h2>手入力で1件追加（現金など）</h2>
     <div class="row">
-      <input type="date" id="man-date" value="${TODAY}">
+      <input type="date" id="man-date" value="${todayStr()}">
       <select id="man-type"><option value="支出">支出</option><option value="収入">収入</option></select>
       <input type="text" id="man-name" placeholder="店名" style="width:200px">
       <button class="btn sub" id="man-pick" type="button">店を選ぶ</button>
@@ -1220,8 +1220,8 @@ window.bind_import = function(){
     let section="monthly", category=cv, item=cv;
     if(cv.startsWith("annual:")){ item = cv.slice(7); category = ANNUAL_ITEM_CAT[item]; section="annual"; }
     const nid = DB.txns.reduce((a,t)=>Math.max(a,t.id),0)+1;
-    DB.txns.push({ id:nid, date: $("#man-date").value||TODAY, source:"現金", type: manTypeVal, section, category, item, name, amount: amt, note: $("#man-note").value||"", manual:true });
-    saveDB(); state.tab="month"; state.year=+($("#man-date").value||TODAY).slice(0,4); state.month=+($("#man-date").value||TODAY).slice(5,7); renderAll();
+    DB.txns.push({ id:nid, date: $("#man-date").value||todayStr(), source:"現金", type: manTypeVal, section, category, item, name, amount: amt, note: $("#man-note").value||"", manual:true });
+    saveDB(); state.tab="month"; state.year=+($("#man-date").value||todayStr()).slice(0,4); state.month=+($("#man-date").value||todayStr()).slice(5,7); renderAll();
   });
   $("#tsv-preview").addEventListener("click", ()=>{
     const lines = $("#tsv-in").value.split(/\n/).map(s=>s.trim()).filter(Boolean);
