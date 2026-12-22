@@ -1564,8 +1564,27 @@ $("#modal-bg").addEventListener("click", e=>{ if(e.target.id==="modal-bg") close
 $("#side-prev").addEventListener("click", ()=> shiftMonth(-1));
 $("#side-next").addEventListener("click", ()=> shiftMonth(1));
 
-renderAll();
-ghInit();
+/* 起動時は必ずGitHubの最新データを読み込んでから表示する（2026-12-22
+   ユーザー決定。最初の表示が遅くなってもよい）。読み込みに失敗・
+   時間切れのときだけ端末内データを表示し、その旨を状態表示に出す。 */
+(async ()=>{
+  if(ghToken()){
+    const view = $("#view");
+    if(view) view.innerHTML = '<p style="padding:24px 8px">GitHubから最新のデータを読み込んでいます…</p>';
+    renderGhStatus();
+    let timedOut = false;
+    await Promise.race([
+      ghInit(),
+      new Promise(r=> setTimeout(()=>{ timedOut = true; r(); }, 15000))
+    ]);
+    if(timedOut && ghState === "loading"){
+      ghState = "error";
+      ghMessage = "GitHubからの読み込みに時間がかかっています。この端末内のデータを表示しています";
+    }
+  }
+  renderAll();
+  renderGhStatus();
+})();
 </script>
 </body>
 </html>
