@@ -2,6 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>家計簿（仮画面 v4・10万円枠）</title>
 <style>
@@ -407,7 +408,8 @@ function ghStatusText(){
   if(ghState === "error") return ghMessage || "GitHubとの同期に失敗しました。データはこの端末内に保存されています";
   let at = "";
   try{ at = localStorage.getItem(GH_SYNCED_KEY) || ""; }catch(e){}
-  return "GitHubと同期済み" + (at ? "（" + ghFmtTime(at) + "）" : "");
+  const latest = (DB && DB.txns && DB.txns.length) ? DB.txns.reduce((a,t)=> t.date>a?t.date:a, "") : "";
+  return "GitHubと同期済み" + (at ? "（" + ghFmtTime(at) + "）" : "") + (latest ? "／明細" + DB.txns.length + "件・最新" + latest : "");
 }
 function renderGhStatus(){
   const el = document.querySelector("#gh-status");
@@ -430,7 +432,7 @@ function ghB64Decode(b64){
   return new TextDecoder().decode(bytes);
 }
 async function ghFetchRemote(){
-  const res = await fetch(ghUrl() + "?ref=main", { headers: ghHeaders(), cache: "no-store" });
+  const res = await fetch(ghUrl() + "?ref=main&t=" + Date.now(), { headers: ghHeaders(), cache: "no-store" });
   if(res.status === 404) return null;
   if(!res.ok) throw new Error("HTTP " + res.status);
   const j = await res.json();
@@ -1576,7 +1578,7 @@ $("#side-next").addEventListener("click", ()=> shiftMonth(1));
     renderGhStatus();
     let timedOut = false;
     await Promise.race([
-      ghInit(),
+      (async ()=>{ await ghInit(); if(ghState === "error"){ await new Promise(r=>setTimeout(r,1500)); await ghInit(); } })(),
       new Promise(r=> setTimeout(()=>{ timedOut = true; r(); }, 15000))
     ]);
     if(timedOut && ghState === "loading"){
