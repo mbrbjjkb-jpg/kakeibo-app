@@ -600,10 +600,17 @@ const yen = n => (n<0?"\u2212":"") + Math.abs(Math.round(n)).toLocaleString("ja-
 const esc = s => String(s==null?"":s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const yr = t => t.date.slice(0,4), mo = t => +t.date.slice(5,7);
 function todayStr(){ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
-let TODAY = DB.txns.reduce((a,t)=> t.date>a?t.date:a, "") || SEED_TXNS.reduce((a,t)=> t.date>a?t.date:a, "") || todayStr();
+/* 「今月」は実際の今日で決める。明細の最新日付が未来ならそちら（2027-01-01 ユーザー指摘:
+   月が変わったら新しい月の項目を自動で作り、平均は前月までで計算する） */
+function computeToday(){
+  const latest = DB.txns.reduce((a,t)=> t.date>a?t.date:a, "") || SEED_TXNS.reduce((a,t)=> t.date>a?t.date:a, "");
+  const real = todayStr();
+  return latest > real ? latest : real;
+}
+let TODAY = computeToday();
 let CUR_Y = +TODAY.slice(0,4), CUR_M = +TODAY.slice(5,7);
 function refreshToday(){
-  TODAY = DB.txns.reduce((a,t)=> t.date>a?t.date:a, "") || SEED_TXNS.reduce((a,t)=> t.date>a?t.date:a, "") || todayStr();
+  TODAY = computeToday();
   CUR_Y = +TODAY.slice(0,4); CUR_M = +TODAY.slice(5,7); CUR_IDX = ymIdx(CUR_Y, CUR_M);
 }
 const UTIL_ITEMS = ["\u96fb\u6c17\u4ee3","\u30ac\u30b9\u4ee3","\u6c34\u9053\u4ee3"];
