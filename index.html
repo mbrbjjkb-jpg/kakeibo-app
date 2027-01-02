@@ -913,7 +913,12 @@ const TABS = [["home","\u5e74\u30fb\u30db\u30fc\u30e0"],["month","\u6708\u5225"]
 function renderTabs(){
   $("#tabs").innerHTML = TABS.map(([k,l])=>`<button data-tab="${k}" class="${state.tab===k?"on":""}">${l}</button>`).join("")
     + `<span id="cur-ym" class="cur-ym">${state.year}年${state.month}月</span>`;
-  document.querySelectorAll("#tabs button").forEach(b=> b.addEventListener("click", ()=>{ state.tab=b.dataset.tab; renderAll(); }));
+  document.querySelectorAll("#tabs button").forEach(b=> b.addEventListener("click", ()=>{
+    state.tab=b.dataset.tab;
+    if(state.tab==="home"){ state.year=CUR_Y; state.month=CUR_M; state.wfSeg=null; }
+    renderAll();
+    if(state.tab==="home") window.scrollTo(0,0);
+  }));
 }
 function yearsList(){
   const ys = [];
